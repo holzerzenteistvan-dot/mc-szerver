@@ -11,7 +11,7 @@ Automatikus Minecraft Discord-partnerkatalógus. A bot a beállított Discord-cs
 - SQLite adatbázis: `data/partners.db`
 - HTML, CSS és vanilla JavaScript; nincs frontend buildlépés
 
-A webkiszolgáló és a Discord bot külön folyamatban fut. Egygépes telepítésnél a `bash run.sh` mindkettőt elindítja és közös WAL módú SQLite-adatbázist használ. Külön gépes telepítésnél a V15 Render Bridge HTTPS-en szinkronizálja a helyi bot adatbázisának partner-pillanatképét a Render webszolgáltatásával, és kétirányú adminfeladat-sort biztosít; ehhez a 13. fejezet beállításait kell követni.
+A webkiszolgáló és a Discord bot külön folyamatban fut. Egygépes telepítésnél a `bash run.sh` mindkettőt elindítja és közös WAL módú SQLite-adatbázist használ. Külön gépes telepítésnél a Render Bridge HTTPS-en szinkronizálja a helyi bot adatbázisának partner-pillanatképét a Render webszolgáltatásával, és kétirányú adminfeladat-sort biztosít; ehhez a 12. fejezet beállításait kell követni.
 
 ## 1. Discord alkalmazás és bot létrehozása
 
@@ -202,22 +202,26 @@ A parancsok használatához a felhasználónak rendelkeznie kell valamelyik `ADM
 
 A `/admin` oldalon az `ADMIN_PASSWORD` jelszóval jelentkezhetsz be. Innen módosíthatod a partner kategóriáját és láthatóságát, törölhetsz partnert, szerkesztheted a kategóriákat, áttekintheted a hibás feldolgozásokat és a lejárt meghívókat, illetve kérhetsz újraszinkronizálást.
 
-Egygépes futtatásnál az adminfelületen indított szinkronkérést a bot a helyi adatbázis-beállításból veszi át. Külön gépes V15-telepítésnél a kérés hitelesített Render Bridge-feladatként kerül sorba, és a helyi bot a következő lekérdezéskor átveszi.
+Egygépes futtatásnál az adminfelületen indított szinkronkérést a bot a helyi adatbázis-beállításból veszi át. Külön gépes Bridge-telepítésnél a kérés hitelesített Render Bridge-feladatként kerül sorba, és a helyi bot a következő lekérdezéskor átveszi.
 
 ### Üzenetek feldolgozása
 
 - Induláskor a bot a `PARTNER_CHANNEL_IDS` minden csatornájának teljes előzményét végigolvassa, időrendben.
-- Új üzeneteket, szerkesztéseket és törléseket élőben követ.
+- Új üzeneteket és szerkesztéseket élőben követ; az egyedi és tömeges törlési Gateway-eseményeket is feldolgozza.
+- A webes hirdetés eltávolításáról nem a Groq AI dönt: a bot közvetlenül a Discord API-val ellenőrzi a forrásüzenet meglétét. Ha a bot nem futott egy hirdetés törlésekor, indulás után és ezt követően hatóránként ellenőrzi az adatbázisban nyilvántartott forrásüzeneteket. A rendszer csak a Discord által egyértelműen nem található üzenet forráskapcsolatát törli; hozzáférési, hálózati vagy rate-limit hiba esetén megtartja a bizonytalan rekordot és később újra próbálkozik.
+- A teljes `/partner szinkron` a csatornaelőzmények feldolgozása közben szintén összeveti a korábban ismert hirdetéseket a ténylegesen megtalált üzenetekkel. A törlés csak a teljes előzmény sikeres beolvasása után történik, így egy megszakadt vagy jogosultság nélküli olvasás nem okozhat tömeges téves törlést.
+- Egy partner csak akkor kerül le a weboldalról, ha az összes hozzá tartozó Discord-hirdetés eltűnt. Ha másik figyelt csatornában vagy üzenetben még van aktív forrása, a partner megmarad. Ha a törlés éppen AI-feldolgozás közben érkezik, a törlési esemény a folyamat végén is érvényesül, ezért egy későn visszaérkező AI-válasz nem hozhatja vissza a törölt kártyát.
+- Külön gépes Render Bridge esetén a törölt állapot is átkerül a Render adatbázisába; a webes kézi elrejtés nem tarthat életben olyan kártyát, amelynek az utolsó Discord-forrása törlődött.
 - A szöveg mellett az embed címét, leírását, mezőit és láblécét is feldolgozza.
 - A Groq AI egy üzenetből akár több partnert is kinyerhet; a JSON-választ validálja és szükség esetén újrakéri.
-- A meghívólinkeket reguláris kifejezés keresi ki, majd a nyilvános Discord Invite API ellenőrzi őket.
+- A meghívólinkeket reguláris kifejezés keresi ki, majd a nyilvános Discord Invite API ellenőrzi őket. A lekérdezések között alapértelmezés szerint legalább 1,25 másodperc telik el; 429 esetén a resolver a teljes `Retry-After` időt tiszteletben tartja, és globális várakozást alkalmaz. A sikeres eredmény 15 percig, a nem található meghívó 5 percig gyorsítótárazódik.
 - A szerverazonosító vagy a meghívókód alapján deduplikál. Egy partner több forrásüzenethez is kapcsolódhat.
 - A taglétszám és online létszám frissítése hetente történik.
 - Törölt forrásüzenet esetén a partner csak akkor kerül le a nyilvános listáról, ha nincs másik forrásüzenete.
 
-A `source_message_id` nem egyedi oszlop, mert egyetlen üzenet több külön partnerhirdetést is tartalmazhat. A forráskapcsolatokat a `partner_sources` kapcsolótábla kezeli, a `processed_messages.message_id` pedig egyedi.
+A `source_message_id` nem egyedi oszlop, mert egyetlen üzenet több külön partnerhirdetést is tartalmazhat. A forráskapcsolatokat a `partner_sources` kapcsolótábla kezeli, a `processed_messages.message_id` pedig egyedi. A botnak minden figyelt hirdetési csatornában `View Channel` és `Read Message History` jogosultság szükséges a törölt hirdetések biztonságos felismeréséhez.
 
-A bot egyszerre legfeljebb egy Groq-hívást futtat, tokenenkénti gördülő 60 másodperces keretet követ, és két kérés között legalább 30 másodpercet vár. A `#kitpvp`, `#kingdoms`, `#smp`, `#minigames`, `#oneblock`, `#skypvp`, `#duels` és `#egyeb` csatornáknál a csatorna adja az első kategóriát; a hirdetés szövegéből további játékmódok is hozzáadhatók. A `#partnerek` általános csatorna AI-besorolást használ. Ha az AI 429-et vagy más átmeneti hibát ad, a bot a megtalált összes Discord-meghívót helyi kategorizálással menti, és későbbi AI-újrapróbálásra sorolja. Egy kihagyott vagy az AI által nem visszaadott meghívót külön tartalék feldolgozás ment, így az üzenet nem vész el pusztán a kvótakorlát miatt.
+A bot egyszerre legfeljebb egy Groq-hívást futtat, tokenenkénti gördülő 60 másodperces keretet követ, és két kérés között legalább 30 másodpercet vár. A Discord meghívók lekérdezési ütemét a `DISCORD_INVITE_MIN_INTERVAL_SECONDS` változó szabályozza; alapértéke 1.25 másodperc. A `#kitpvp`, `#kingdoms`, `#smp`, `#minigames`, `#oneblock`, `#skypvp`, `#duels` és `#egyeb` csatornáknál a csatorna adja az első kategóriát; a hirdetés szövegéből további játékmódok is hozzáadhatók. A `#partnerek` általános csatorna AI-besorolást használ. Ha az AI 429-et vagy más átmeneti hibát ad, a bot a megtalált összes Discord-meghívót helyi kategorizálással menti, és későbbi AI-újrapróbálásra sorolja. Egy kihagyott vagy az AI által nem visszaadott meghívót külön tartalék feldolgozás ment, így az üzenet nem vész el pusztán a kvótakorlát miatt.
 
 ### Adatbázis és naplók
 
@@ -365,188 +369,70 @@ Egy Discord-szerver több játékmódkategóriában is szerepelhet. Például eg
 
 A kategóriakapcsolatokat a `partner_category_links` tábla tárolja. Üzenetszerkesztéskor csak az adott üzenetből származó AI-kategóriakapcsolatok frissülnek; más csatornákból származó kategóriák megmaradnak. A korábbi adatbázis frissítésekor az egyszer már sikeresen feldolgozott üzenetek automatikusan újrafeldolgozható állapotba kerülnek, hogy a régi partnerek több kategóriája is felismerhető legyen. Ez a migráció csak egyszer fut le.
 
-## 11. Tematikus weboldalak és admin konzol
+## 11. Weboldali útvonalak és kezelőfelület
 
-A weboldal minden Minecraft játékmódhoz külön, saját tematikus oldalt biztosít. A főoldal alapértelmezés szerint a KitPvP oldalra mutat.
+- `/` és `/partnerek` – teljes partnerkatalógus, kereséssel, rendezéssel és kategóriákkal.
+- `/bemutatkozas` – a MCSERVER NETWORK┃HU bemutatkozó oldala.
+- `/jatekmodok` – játékmódválasztó.
+- `/kitpvp`, `/kingdoms`, `/smp`, `/minigames`, `/oneblock`, `/skypvp`, `/duels`, `/egyeb` – a kiválasztott kategória szűrt szerverlistája.
+- `/admin` – adminisztrációs konzol.
+- `/health` – buildazonosító, adatbázis-statisztika és bot–web kapcsolat állapota.
 
-- `/` és `/kitpvp` – KitPvP aréna és partnerlista
-- `/kingdoms` – Kingdoms birodalmak
-- `/smp` – túlélő közösségek
-- `/minigames` – minijáték szerverek
-- `/oneblock` – OneBlock világok
-- `/skypvp` – SkyPvP szerverek
-- `/duels` – párbaj arénák
-- `/egyeb` – további közösségek
-- `/partnerek` – teljes partnerkatalógus, kategóriák szerint rendezve
-- `/admin` – adminisztrációs konzol
+A weboldal jelenlegi témája a sötét eszpresszóbarna, bronz és réz Minecraft-voxel látvány. A Pixelify Sans a címsorokat, az Inter a hosszabb szövegeket, a Roboto Mono a számokat jeleníti meg, így a statisztikák továbbra is jól olvashatók.
 
-A játékmód-oldalak külön színvilágot, témához illő szöveget és kategóriaszűrt szerverlistát használnak. A teljes katalógusban ugyanaz a szerver több kategóriában is megjelenhet, miközben az adatbázisban egyetlen partnerrekord marad.
+## 12. Külön gépen futó Discord-bot és Render weboldal
 
-Az admin konzol külön menüpontokra bontja az áttekintést, partnerkezelést, kategóriákat, hibaközpontot és beállításokat. Egy partner neve, leírása és több kategóriája is egyetlen szerkesztési művelettel módosítható. A kategóriaválasztás nem kizárólagos: ugyanahhoz a szerverhez több játékmód is hozzárendelhető.
+A bot maradhat a saját gépeden, a weboldal pedig Renderen. A két rész a `BOT_BRIDGE_URL` és `BOT_BRIDGE_TOKEN` beállítással, hitelesített HTTPS-kapcsolaton kommunikál. Nem szükséges nyilvános portot nyitni az otthoni gépen.
 
-### Fish shell használata
-
-Ha KDE Dolphin terminálban Fish shellt használsz, a virtuális környezetet így aktiváld:
-
-```fish
-source .venv/bin/activate.fish
-```
-
-Ezután a függőségek telepítése és az indítás ugyanaz:
-
-```fish
-python -m pip install -r requirements.txt
-./run.sh
-```
-
-## 11. Főoldal és külön játékmód-oldalak
-
-A gyökér útvonal (`/`) egy információs kezdőlap: bemutatja a MCSERVER NETWORK┃HU közösségetot, a mágikus relikvia grafikát, az összes játékmódot, a hálózati statisztikákat és a csatlakozás menetét. A kezdőlapon szándékosan nem jelennek meg partnerkártyák.
-
-A partnerkatalógusok külön útvonalakon érhetők el:
-
-- `/kitpvp`
-- `/kingdoms`
-- `/smp`
-- `/minigames`
-- `/oneblock`
-- `/skypvp`
-- `/duels`
-- `/egyeb`
-- `/partnerek` – minden partner kategóriák szerint rendezve
-
-A feltöltött pixel-art relikvia a `web/static/assets/magic-relic.webp` fájlban található. A kép átlátszó hátterű, ezért a sötét, arany és türkiz témával együtt jelenik meg.
-
-## 12. Több kategória és forráscsatornák összevonása
-
-Egy Discord-szervernek több kategóriája is lehet. Például, ha ugyanaz a szerver szerepel a `#kitpvp`, `#kingdoms` és `#duels` csatornában, akkor egyetlen adatbázisrekord marad, de mindhárom kategóriaoldalon megjelenik.
-
-A kategóriák forrásai összeadódnak:
-
-1. A dedikált Discord-csatorna neve vagy a `PARTNER_CHANNEL_CATEGORY_MAP` beállítás hozzáadja az adott csatorna kategóriáját.
-2. A Claude helyett használt Groq AI további, a hirdetésben ténylegesen alátámasztott játékmódokat is megadhat.
-3. Az egyértelmű játékmód-kulcsszavak külön ellenőrzése további kategóriákat adhat hozzá.
-4. Egy üzenet szerkesztése vagy törlése csak az adott forrásüzenet kategóriakapcsolatát módosítja. Más Discord-csatornából származó kategória nem tűnik el.
-5. Az adminban kézzel beállított kategóriák kiegészítik a Discord-forrásokból gyűjtött kategóriákat, nem törlik azokat.
-
-A `PARTNER_CHANNEL_CATEGORY_MAP` kézi beállítása akkor ajánlott, ha egy csatorna neve nem tartalmazza egyértelműen a játékmód nevét. Formátuma:
+A Render Web Service környezeti változói:
 
 ```env
-PARTNER_CHANNEL_CATEGORY_MAP=KITPVP_CSATORNA_ID:kitpvp,KINGDOMS_CSATORNA_ID:kingdoms,SMP_CSATORNA_ID:smp
+RUN_DISCORD_BOT=false
+DATABASE_PATH=/var/data/partners.db
+BOT_BRIDGE_TOKEN=AZ_ERŐS_KÖZÖS_KULCS
+ADMIN_PASSWORD=EGYEDI_ERŐS_JELSZÓ
 ```
 
-A helyőrzőket a saját Discord-csatornaazonosítóidra kell cserélni. A `#partnerek` általános csatornához ne adj meg fix kategóriát; azon az AI és a hirdetés tartalma határozza meg a kategóriákat.
+A helyi bot `.env` fájljában:
 
-A kategorizálás új verziója adatbázis-migrációs verziót használ. Amikor a projekt új kategóriafeldolgozási verzióra frissül, a korábban sikeresen feldolgozott üzenetek egyszer `needs_reprocess` állapotot kapnak, így a bot az új logika szerint is feldolgozza őket. Ez nem törli a partnereket vagy a kézi beállításokat.
+```env
+BOT_BRIDGE_URL=https://A-RENDER-SZOLGALTATASOD.onrender.com
+BOT_BRIDGE_TOKEN=AZ_UGYANAZ_AZ_ERŐS_KÖZÖS_KULCS
+BOT_BRIDGE_INTERVAL=15
+DISCORD_INVITE_MIN_INTERVAL_SECONDS=1.25
+```
 
-A Discord `/partner szinkron` parancs és az adminfelület újraszinkronizálása a teljes csatornaelőzményt újraelemzi. Ez több Groq API-kérést használhat, ezért a Free csomag korlátait vedd figyelembe.
+A kulcsot ne tedd GitHubra, ne írd be a frontendkódba, és ne küldd el nyilvános üzenetben. A Render és a bot közötti kulcsnak karakterre pontosan egyeznie kell.
 
+A helyi gépen a bot önálló indítása:
 
-## MCSERVER NETWORK┃HU főoldal
+```bash
+./run-bot.sh
+```
 
-A főoldal az MCSERVER NETWORK┃HU bemutatkozó oldala. A közösség által megadott bemutatkozó alapján ismerteti a magyar Minecraft-szerverek keresését, a szervertulajdonosi partnerkedést, az eredeti Minecraft nyereményjátékokat, valamint a médiás, moderátor és Partner Manager csapatlehetőségeket. A főoldalon nincsenek partnerkártyák; a szerverek külön a Szerverek / játékmód oldalak alatt érhetők el.
-
-A Discord csatlakozási link: https://discord.gg/f5eT5TxYK3.
-
-
-## Javítás: betöltés és újraszinkronizálás
-
-- A webes szerverlista a `/api/partners` választ azonnal megjeleníti; a statisztika és kategóriaszámok betöltési hibája nem tartja végtelenül a kártyák helyén a skeletonokat. Ha a JavaScript nem indul el vagy futási hibát kap, az oldal hibaüzenetet jelenít meg az üres helyett.
-- Az adminisztrációs szinkronkérés külön háttérfeladatként indul, így a bot közben tovább frissíti az online állapotát és fogadja az újabb kéréseket. A kérés 5 másodperces ciklusban kerül átvételre.
-- Sikeresen befejezett előzmény-szinkront Discord újracsatlakozáskor nem indítunk elölről. Megszakadt vagy sorban álló feladat újraindításkor folytatódik.
-- Groq 429 kvótakorlát alatt a bot helyi kategorizálást használ, ezért a forráscsatorna kategóriája és a hirdetésben egyértelműen szereplő játékmódok AI nélkül is megmaradnak. A megtalált, de AI által ki nem emelt invite-linkek külön tartalék rekordként is mentésre kerülnek.
-- Az adatbázis JSON-válaszaiban a belső kézi felülírási mezők JSON-kompatibilis listaként szerepelnek; így a szerveroldali kártyák és a kliens API sem akad el a `set` típus szerializálásán.
-- Az előzmény-újrafeldolgozás állapota tartósan mentődik; a megszakadt feldolgozások és a korábbi 429-hibák újrapróbálásra kerülnek. A szinkron a Discord-előzmény beolvasását akkor is befejezheti, ha néhány általános üzenet AI-elemzése még várólistán van.
-- A `#partnerek` általános csatornánál, ha AI-korlát vagy üres AI-válasz miatt nincs besorolás, a meghívót tartalmazó hirdetés tartalmából kategóriákat keresünk, ennek hiányában az `Egyéb` kategóriába tesszük.
-
-## Megjelenés – kerek, modern barna téma
-
-A webes felület egységes, lekerekített kártyákat, lágy árnyékokat, finom bronz-arany kiemeléseket és sötét kávébarna alapot használ. A Minecraft-hangulat a színvilágban és a kis relikvia-illusztrációban jelenik meg; a navigáció, a kártyák, a gombok és az adminfelület nem pixelrácsos vagy kockás keretezésű. Az egyes játékmód-oldalak külön kiemelőszínt tartanak meg.
-
-## Jogi oldalak és adatvédelem
-
-A weboldal a következő nyilvános tájékoztató oldalakat tartalmazza:
-
-- `/eula` – felhasználási feltételek (a weboldal használati szabályzata)
-- `/adatkezeles` – adatkezelési tájékoztató a Discord-forrásokról, az AI-feldolgozásról, az adatmegőrzésről és az érintetti jogokról
-- `/sutik` – sütitájékoztató; a jelenlegi rendszer csak a szükséges admin munkamenet-sütit használja
-- `/impresszum` – üzemeltetői és tárhelyszolgáltatói adatok
-- ismeretlen útvonalakhoz saját magyar 404 oldal
-- `/robots.txt` és `/sitemap.xml` a keresőrobotok számára
-
-### Jogi oldalak konfigurációja
-
-A jogi oldalak működéséhez nincs szükség külön `LEGAL_*` környezeti változókra. Az Impresszum a közösségi Discord-kapcsolatot jeleníti meg, és nem kér üzemeltetői vagy tárhelyszolgáltatói adatokat a `.env` fájlból.
-
-A jogi szövegek tájékoztató jellegű minták, nem ügyvédi tanácsok és nem minősülnek egyedi jogi szakvéleménynek. A közzététel előtt ellenőrizd, hogy a weboldal tényleges működéséhez és üzemeltetőjéhez milyen kötelező tájékoztatások szükségesek. A szoftver jelenleg nem törli automatikusan időalapon a feldolgozási metaadatokat; ezt az adatkezelési oldal is jelzi.
-
-
-## V13 Render-telepítés ellenőrzése
-
-A V13 build azonosítója: `2026.12.05-v13-minecraft-font-and-discord-backoff`. A Render naplójának induláskor ezt kell kiírnia: `MCSERVER NETWORK┃HU | RELEASE: ...`. A `https://<saját-domain>/health` JSON-válaszában a `build` mező ugyanezt az azonosítót mutatja.
-
-Ha továbbra is a régi, rövid újraindítási üzenet jelenik meg, akkor a Render még a V11 `run.sh` fájlt futtatja, tehát nem a V13 kiadásból deployol. A V13 teljes ZIP-et a GitHubhoz kapcsolt forrásprojektbe kell commitolni, majd a Render szolgáltatáson a legfrissebb commitot deployolni. A Render Start Command változatlanul `bash run.sh`.
-
-A V13 a Discord 429-es választ a `Retry-After` fejléc vagy a válasz `retry_after` mezője alapján kezeli. Ha ezek hiányoznak, legalább 5 percet vár, majd fokozatosan növeli a várakozást. A `run.sh` felügyelője is legalább 5 percet vár váratlan botkilépés után; hibás tokennél (78-as kilépési kód) nem próbálkozik újra automatikusan.
-
-
-## 13. Külön gépen futó Discord-bot és Render weboldal összekötése (V15)
-
-A V15-től a weboldal futhat a Renderen, a Discord-bot pedig egy külön otthoni Linux gépen. A két rész nem közös SQLite-fájlt használ: a bot hitelesített HTTPS-hídon keresztül küldi át az állapotot és a partner-pillanatképet a Render API-nak, a webes adminfeladatokat pedig ugyaninnen veszi át.
-
-### Render – webszolgáltatás
-
-A Render web service Start Command értéke marad:
+Render Start Command:
 
 ```bash
 bash run.sh
 ```
 
-A Render Environment változói:
+A Render oldalon a bot állapota az utolsó sikeres heartbeat alapján jelenik meg. Ha a helyi gép leáll vagy elmegy az internet, a bot OFFLINE-ra vált, a weboldal ettől függetlenül elérhető marad, a webes adminfeladatok pedig sorban várakoznak a bot visszatérésére.
 
-```env
-RUN_DISCORD_BOT=false
-BOT_BRIDGE_TOKEN=<egy-hosszu-veletlen-titok>
-DATABASE_PATH=/var/data/partners.db
-```
+## 13. Minőség, biztonság és hibakeresés
 
-A `BOT_BRIDGE_TOKEN` legyen legalább 32 véletlen bájt hexadecimális formában. Linuxon létrehozható például:
+- A weboldal HTML- és API-válaszai nem kerülnek gyorsítótárba; a verziózott CSS/JS fájlok hosszú ideig cache-elhetők, mert a lekérdezési verzió minden kiadáskor frissül.
+- A statikus fájlokat a FastAPI gzip tömörítéssel szolgálja ki, és a válaszok alapvető böngészővédelmi fejléceket kapnak.
+- Az admin API-kérések 15 másodperces időkorlátot használnak. A státuszlekérdezés rejtett böngészőfülön szünetel, és 10 másodpercenként frissül, ha a felület látható.
+- A nyilvános partnerlista automatikus frissítése nem dob ismétlődő toast üzeneteket; csak a felhasználó által indított frissítés jelez vissza.
+- Az AI-összefoglaló legfeljebb 140 karakteres, és nem találhat ki játékosszámot, Minecraft-verziót, pluginokat, uptime-ot, rangrendszert, gazdaságot, crossplayt vagy más, a hirdetésben nem szereplő funkciót.
+- A Discord taglétszám és online jelenlét csak Discord-adatként jeleníthető meg, nem Minecraft-játékosszámként.
 
-```bash
-openssl rand -hex 32
-```
-
-Ugyanazt a teljes értéket kell megadni a Renderen és a helyi bot `.env` fájljában. A titkot ne commitold GitHubra, ne tedd HTML/JavaScript fájlba, és ne küldd el nyilvános csatornára.
-
-### Helyi Linux gép – csak a Discord-bot
-
-A projekt legfrissebb verzióját használd, és a meglévő `.env` fájlodban tartsd meg a Discord- és Groq-beállításokat. Add hozzá:
-
-```env
-BOT_BRIDGE_URL=https://mcserver-h4dv.onrender.com
-BOT_BRIDGE_TOKEN=<ugyanaz-a-titok-mint-a-Render-en>
-BOT_BRIDGE_INTERVAL=15
-```
-
-A botot a weboldal nélkül indítsd:
+Fejlesztői tesztfüggőségek telepítése és ellenőrzés a projekt gyökeréből:
 
 ```bash
-chmod +x run-bot.sh
-./run-bot.sh
+python -m pip install -r requirements-dev.txt
+python -m compileall -q bot core web tests
+node --check web/static/app.js
+node --check web/static/admin.js
+pytest -q
 ```
-
-A `run-bot.sh` csak a Discord-botot indítja el. A gépnek és az internetkapcsolatnak működnie kell, különben a Render adminfelülete offline állapotot jelez. A bot a helyi adatbázisából 15 másodpercenként küld heartbeat-et, kategória- és partner-pillanatképet, továbbá átveszi a webes adminból érkező feladatokat.
-
-### Kétirányú működés
-
-- **Bot → Render:** Discord-kapcsolati állapot, felhasználó/szerver adatok, szinkronállapot, kategóriák, partnerek, AI-várólista és hibák.
-- **Render → bot:** teljes előzmény-újraszinkronizálás, meghívófrissítés, partneradat-módosítások és kategóriamódosítások.
-- Az adminfelület a bot valódi Discord-kapcsolatát és a legutóbbi heartbeat-et mutatja. A botgép HTTP-elérhetősége önmagában nem jelenti azt, hogy a Discord Gateway is csatlakozott.
-- A Renderen a partneradatokat tartalmazó SQLite-adatbázis a weboldal adatbázisa; a bot teljes partner-pillanatképe rendszeresen ebbe szinkronizálódik. A Render Disk maradjon csatlakoztatva a `/var/data` útvonalon.
-- A webes admin módosításai parancsként kerülnek a sorba. Ha a bot éppen offline, a feladat megvárja a következő kapcsolódást.
-
-### Ellenőrzés
-
-A Renderen nyisd meg a `/health` útvonalat. A `build` mezőben `2026.12.05-v15-home-bot-web-bridge` látható, amikor a V15 fut. A `bridge_enabled` értéke `true` kell legyen. Ha a helyi bot csatlakozott, a `bot_transport_online` és `discord_connected` is `true` lesz.
-
-A bot naplójában ezt keresd: `render_bridge_started`, majd `render_bridge_heartbeat`. Hitelesítési hiba esetén ellenőrizd a két `BOT_BRIDGE_TOKEN` érték pontos egyezését.

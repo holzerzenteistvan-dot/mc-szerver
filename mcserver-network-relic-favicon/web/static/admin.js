@@ -20,15 +20,46 @@
   }
 
   async function api(path, options = {}) {
-    const response = await fetch(`/api/admin/${path}`, {
-      credentials: "same-origin",
-      ...options,
-      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
-    });
-    let payload = {};
-    try { payload = await response.json(); } catch (_error) { payload = {}; }
-    if (!response.ok) throw new Error(payload.detail || `A művelet nem sikerült (${response.status}).`);
-    return payload;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(`/api/admin/${path}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+        ...options,
+        headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
+      });
+      let payload = {};
+      try { payload = await response.json(); } catch (_error) { payload = {}; }
+      if (!response.ok) throw new Error(payload.detail || `A művelet nem sikerült (${response.status}).`);
+      return payload;
+    } catch (error) {
+      if (error && error.name === "AbortError") throw new Error("A kérés 15 másodperc után időtúllépés miatt leállt.");
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  async function publicJson(path, timeoutMs = 15000) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(path, {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `A lekérés nem sikerült (${response.status}).`);
+      return payload;
+    } catch (error) {
+      if (error && error.name === "AbortError") throw new Error("Az adatlekérés időtúllépés miatt leállt.");
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
   }
 
   function setMessage(id, message, error = false) {
@@ -352,7 +383,9 @@
           ? "Botgép: offline · az utolsó életjel lejárt"
           : "Botgép: még nem kapcsolódott a webhez";
       } else if (sync.bridge_discord_connected) {
-        botState = `Discord bot: ONLINE${sync.bridge_bot_user ? ` (${sync.bridge_bot_user})` : ""}`;
+        const age = Number(sync.bridge_last_seen_seconds_ago);
+        const heartbeatAge = Number.isFinite(age) ? ` · életjel ${formatNumber(Math.round(age))} mp` : "";
+        botState = `Discord bot: ONLINE${sync.bridge_bot_user ? ` (${sync.bridge_bot_user})` : ""}${heartbeatAge}`;
       } else {
         botState = "Botgép: online · Discord-kapcsolat megszakadt / kapcsolódik";
       }
@@ -364,6 +397,31 @@
           : "Discord bot: még nem jelentkezett be";
     }
     const bridgeQueue = sync.bridge_pending_commands ? ` · ${sync.bridge_pending_commands} webes feladat vár a botra` : "";
+    const bridgeSystemStatus = $("bridge-system-status");
+    if (bridgeSystemStatus) {
+      if (sync.bridge_enabled) {
+        bridgeSystemStatus.textContent = sync.bridge_transport_online
+          ? (sync.bridge_discord_connected ? "Kapcsolat aktív · a helyi bot szinkronizál" : "A botgép elérhető · a Discord-kapcsolat nem aktív")
+          : "A helyi bot HTTPS-kapcsolatára vár";
+      } else {
+        bridgeSystemStatus.textContent = sync.bot_online
+          ? "Helyi botkapcsolat aktív"
+          : "A bot még nem küldött életjelet";
+      }
+    }
+    const cleanupStatus = $("source-cleanup-status");
+    const cleanupAt = sync.source_cleanup_last_at
+      ? new Date(sync.source_cleanup_last_at).toLocaleString("hu-HU")
+      : "az első teljes ellenőrzésre vár";
+    const cleanupRemoved = Number(sync.source_cleanup_last_removed || 0);
+    const cleanupChannels = Number(sync.source_cleanup_last_checked_channels || 0);
+    const cleanupFailed = Number(sync.source_cleanup_last_failed_channels || 0);
+    if (cleanupStatus) {
+      cleanupStatus.textContent = sync.source_cleanup_last_at
+        ? `${cleanupRemoved} törölt hirdetés eltávolítva · ${cleanupChannels} csatorna ellenőrizve${cleanupFailed ? ` · ${cleanupFailed} csatorna kihagyva` : ""} · ${cleanupAt}`
+        : "Az első Discord-ellenőrzés még nem futott le.";
+      cleanupStatus.dataset.state = cleanupFailed ? "warning" : (sync.source_cleanup_last_at ? "ready" : "waiting");
+    }
     details.textContent = `${botState} · ${scanned} üzenet átvizsgálva · ${processed} feldolgozva · ${created} új partner · ${failed} hiba · ${pendingAi} AI-újrapróbálásra vár${sync.current_channel_id ? ` · Csatorna: ${sync.current_channel_id}` : ""}${bridgeQueue}${sync.message ? ` — ${sync.message}` : ""}`;
   }
 
@@ -379,9 +437,9 @@
 
   async function loadAll() {
     const [categories, partners, issues, settings, stats, sync] = await Promise.all([
-      fetch("/api/categories", { cache: "no-store" }).then(async (response) => { if (!response.ok) throw new Error("A kategóriák nem tölthetők be."); return response.json(); }),
+      publicJson("/api/categories"),
       api("partners"), api("failed"), api("settings"),
-      fetch("/api/stats", { cache: "no-store" }).then(async (response) => { if (!response.ok) throw new Error("A statisztika nem tölthető be."); return response.json(); }),
+      publicJson("/api/stats"),
       api("sync-status"),
     ]);
     state.categories = categories;
@@ -493,7 +551,14 @@
     if (SECTION_NAMES[requested]) showSection(requested, false);
   });
   enterApp();
-  window.setInterval(() => {
-    if (!app.hidden) loadSyncStatus();
-  }, 3000);
+  let statusRefreshInFlight = false;
+  const refreshAdminStatus = async () => {
+    if (document.hidden || app.hidden || statusRefreshInFlight) return;
+    statusRefreshInFlight = true;
+    try { await loadSyncStatus(); } finally { statusRefreshInFlight = false; }
+  };
+  window.setInterval(refreshAdminStatus, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshAdminStatus();
+  });
 })();

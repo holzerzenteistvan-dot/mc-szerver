@@ -70,23 +70,53 @@ async def bridge_heartbeat(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Hibás JSON állapotjelentés.")
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Az állapotjelentés formátuma hibás.")
-    bot_info = payload.get("bot") if isinstance(payload.get("bot"), dict) else {}
-    sync_info = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
-    snapshot = payload.get("snapshot") if isinstance(payload.get("snapshot"), dict) else {}
+    bot_info = payload.get("bot")
+    sync_info = payload.get("sync", {})
+    snapshot = payload.get("snapshot", {})
+    if not isinstance(bot_info, dict) or not isinstance(sync_info, dict) or not isinstance(snapshot, dict):
+        raise HTTPException(status_code=400, detail="A bot-, szinkron- vagy pillanatkép-adat formátuma hibás.")
+    if not isinstance(bot_info.get("discord_connected"), bool):
+        raise HTTPException(status_code=400, detail="A Discord-kapcsolat állapota hiányzik vagy hibás.")
     categories = snapshot.get("categories", [])
     partners = snapshot.get("partners", [])
     if not isinstance(categories, list) or not isinstance(partners, list):
         raise HTTPException(status_code=400, detail="A partner-pillanatkép formátuma hibás.")
+    if any(not isinstance(item, dict) for item in categories) or any(not isinstance(item, dict) for item in partners):
+        raise HTTPException(status_code=400, detail="A partner-pillanatkép minden eleme objektum kell legyen.")
     if len(categories) > 100 or len(partners) > 5000:
         raise HTTPException(status_code=413, detail="A partner-pillanatkép túllépi a megengedett méretet.")
+    for item in categories:
+        if not isinstance(item.get("key"), (str, int)) or not isinstance(item.get("name"), str):
+            raise HTTPException(status_code=400, detail="Egy kategória kulcsa vagy neve hibás.")
+    for item in partners:
+        if not isinstance(item.get("name"), str) or not item["name"].strip():
+            raise HTTPException(status_code=400, detail="Egy partner neve hiányzik vagy hibás.")
+        for field in ("member_count", "online_count"):
+            value = item.get(field)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 10_000_000):
+                raise HTTPException(status_code=400, detail=f"Egy partner {field} mezője hibás.")
+        confidence = item.get("confidence", 0)
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise HTTPException(status_code=400, detail="Egy partner bizalmi értéke hibás.")
+        for field in ("categories", "tags"):
+            value = item.get(field, [])
+            if not isinstance(value, list) or len(value) > 20 or any(not isinstance(entry, str) for entry in value):
+                raise HTTPException(status_code=400, detail=f"Egy partner {field} mezője hibás.")
+    pending_ai = payload.get("pending_ai", [])
+    failed = payload.get("failed", [])
+    if not isinstance(pending_ai, list) or not isinstance(failed, list):
+        raise HTTPException(status_code=400, detail="A feldolgozási várólista formátuma hibás.")
+    if any(not isinstance(item, dict) for item in pending_ai[:100]) or any(not isinstance(item, dict) for item in failed[:100]):
+        raise HTTPException(status_code=400, detail="A feldolgozási várólista elemeinek objektumnak kell lenniük.")
+    guild_count = bot_info.get("guild_count", 0)
+    if isinstance(guild_count, bool) or not isinstance(guild_count, int) or not 0 <= guild_count <= 10000:
+        raise HTTPException(status_code=400, detail="A Discord szerverek száma hibás.")
 
     try:
         counts = db.apply_bridge_snapshot(categories, partners)
         db.record_bridge_heartbeat(bot_info, sync_info)
-        pending_ai = payload.get("pending_ai", [])
-        failed = payload.get("failed", [])
-        db.set_setting("bridge_pending_ai_json", json.dumps(pending_ai[:100] if isinstance(pending_ai, list) else [], ensure_ascii=False))
-        db.set_setting("bridge_failed_json", json.dumps(failed[:100] if isinstance(failed, list) else [], ensure_ascii=False))
+        db.set_setting("bridge_pending_ai_json", json.dumps(pending_ai[:100], ensure_ascii=False))
+        db.set_setting("bridge_failed_json", json.dumps(failed[:100], ensure_ascii=False))
     except Exception as exc:
         logger.exception("A helyi Discord-bot pillanatképének mentése sikertelen.", extra={"event": "bridge_snapshot_failed"})
         raise HTTPException(status_code=500, detail="A botadatok szinkronizálása nem sikerült.") from exc
@@ -168,7 +198,7 @@ def get_site_config() -> dict[str, str]:
     return {
         "community_name": "MCSERVER NETWORK┃HU",
         "community_description": "Magyar Minecraft-szerverek, partnerkedés és közösségi lehetőségek egy helyen.",
-        "build": "2026.12.05-v15-home-bot-web-bridge",
+        "build": "2026.12.05-v21-quality-and-resilience",
     }
 
 
@@ -188,7 +218,7 @@ def admin_login(payload: LoginRequest, request: Request, response: Response) -> 
         value=create_session_token(),
         max_age=12 * 60 * 60,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=(request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower() == "https"),
         samesite="strict",
         path="/",
     )

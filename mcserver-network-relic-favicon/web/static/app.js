@@ -1,6 +1,6 @@
 (() => {
   window.__mcPartnerAppStarted = false;
-  const BUILD_VERSION = "20261205-v14-partners-home-readable-numbers";
+  const BUILD_VERSION = "20261205-v21-quality-and-resilience";
   const CATEGORY_ROUTES = {
     kitpvp: "/kitpvp",
     kingdoms: "/kingdoms",
@@ -374,9 +374,10 @@
     });
   }
 
-  async function loadData({ silent = false } = {}) {
-    if (state.requestInFlight) return;
+  async function loadData({ silent = false, notify = false } = {}) {
+    if (state.requestInFlight) return false;
     state.requestInFlight = true;
+    state.loading = true;
     if (!silent && !state.partners.length && page.key !== "home" && !bootstrapElement) {
       contentArea.setAttribute("aria-busy", "true");
       contentArea.replaceChildren(node("div", "skeleton-card"), node("div", "skeleton-card"), node("div", "skeleton-card"));
@@ -421,11 +422,15 @@
       else renderHomeSpotlights();
 
       const auxiliaryFailed = [categoryResult, statsResult, siteResult].some((item) => item.status !== "fulfilled");
-      if (auxiliaryFailed && !silent) showToast("A szerverlista betöltődött. Egy kiegészítő adat most nem érhető el.");
-      else if (silent && !auxiliaryFailed) showToast("A partnerlista frissült.");
+      if (auxiliaryFailed && notify) showToast("A szerverlista betöltődött, de egy kiegészítő adat most nem érhető el.");
+      else if (notify && !auxiliaryFailed) showToast("A partnerlista frissült.");
+      return true;
     } catch (error) {
       contentArea.setAttribute("aria-busy", "false");
-      if (state.partners.length) { showToast("A frissítés nem sikerült, a korábbi adatok láthatók."); return; }
+      if (state.partners.length) {
+        if (notify) showToast("A frissítés nem sikerült, a korábbi adatok láthatók.");
+        return false;
+      }
       const panel = node("div", "empty-directory error-directory");
       panel.append(node("div", "empty-glyph", "!"));
       panel.append(node("h3", "", "Nem sikerült betölteni a szervereket"));
@@ -445,7 +450,7 @@
 
   searchInput.addEventListener("input", () => { state.query = searchInput.value; if (page.key !== "home") renderPartners(); });
   sortSelect.addEventListener("change", () => { state.sort = sortSelect.value; if (page.key !== "home") loadData(); });
-  $("refresh-button").addEventListener("click", () => loadData({ silent: true }));
+  $("refresh-button").addEventListener("click", () => loadData({ silent: true, notify: true }));
   document.addEventListener("keydown", (event) => {
     if (event.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
       if (page.key !== "home") { event.preventDefault(); searchInput.focus(); }
@@ -470,7 +475,12 @@
     }
     window.__mcPartnerAppReady = Boolean(bootstrapElement);
     loadData();
-    window.setInterval(() => loadData({ silent: true }), 60_000);
+    window.setInterval(() => {
+      if (!document.hidden) loadData({ silent: true });
+    }, 60_000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) loadData({ silent: true });
+    });
   } catch (error) {
     console.error("MCSERVER frontend inicializálási hiba:", error);
     contentArea.setAttribute("aria-busy", "false");

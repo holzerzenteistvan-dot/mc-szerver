@@ -578,7 +578,9 @@ def replace_message_partners(
             row["key"] for row in connection.execute("SELECT key FROM categories").fetchall()
         }
         old_rows = connection.execute(
-            "SELECT partner_id FROM partner_sources WHERE message_id = ?", (message_key,)
+            """SELECT partner_id FROM partner_sources WHERE message_id = ?
+               UNION SELECT id AS partner_id FROM partners WHERE source_message_id = ?""",
+            (message_key, message_key),
         ).fetchall()
         old_ids = {int(row["partner_id"]) for row in old_rows}
         connection.execute("DELETE FROM partner_sources WHERE message_id = ?", (message_key,))
@@ -799,13 +801,31 @@ def replace_message_partners(
 
         retained = set(partner_ids)
         for old_id in old_ids - retained:
-            source_count = connection.execute(
-                "SELECT COUNT(*) AS amount FROM partner_sources WHERE partner_id = ?", (old_id,)
-            ).fetchone()["amount"]
-            if source_count == 0:
+            # The edited message may have been only one of several posts for this
+            # partner. Point the canonical source fields at another still-live post;
+            # otherwise the next reconciliation could inspect the wrong channel.
+            remaining = connection.execute(
+                """SELECT message_id, channel_id FROM partner_sources
+                   WHERE partner_id = ? ORDER BY created_at DESC LIMIT 1""",
+                (old_id,),
+            ).fetchone()
+            if remaining:
                 connection.execute(
-                    "UPDATE partners SET status = 'deleted', updated_at = ? WHERE id = ? AND status != 'hidden'",
-                    (timestamp, old_id),
+                    """UPDATE partners SET source_message_id = ?, source_channel_id = ?, updated_at = ?
+                       WHERE id = ?""",
+                    (remaining["message_id"], remaining["channel_id"], timestamp, old_id),
+                )
+            else:
+                old_partner = connection.execute(
+                    "SELECT manual_fields FROM partners WHERE id = ?", (old_id,)
+                ).fetchone()
+                old_manual_fields = _load_manual_fields(old_partner["manual_fields"] if old_partner else "[]")
+                old_manual_fields.discard("status")
+                connection.execute(
+                    """UPDATE partners SET status = 'deleted', source_message_id = NULL,
+                       source_channel_id = NULL, manual_fields = ?, manual_override = ?, updated_at = ?
+                       WHERE id = ?""",
+                    (json.dumps(sorted(old_manual_fields), ensure_ascii=False), 1 if old_manual_fields else 0, timestamp, old_id),
                 )
 
         for partner_id in set(partner_ids):
@@ -859,45 +879,148 @@ def defer_ai_retry(message_id: int | str, channel_id: int | str, reason: str, de
         )
 
 
-def remove_message_source(message_id: int | str) -> list[int]:
-    message_key = str(message_id)
-    timestamp = utc_now()
-    affected: list[int] = []
-    with _connect() as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        rows = connection.execute(
-            "SELECT partner_id FROM partner_sources WHERE message_id = ?", (message_key,)
-        ).fetchall()
-        affected = [int(row["partner_id"]) for row in rows]
-        connection.execute("DELETE FROM partner_sources WHERE message_id = ?", (message_key,))
-        connection.execute(
-            "DELETE FROM partner_category_links WHERE source_message_id = ? AND source = 'ai'",
-            (message_key,),
-        )
-        connection.execute(
-            "DELETE FROM partner_name_aliases WHERE source_message_id = ? AND source = 'message'",
-            (message_key,),
-        )
-        for partner_id in affected:
-            remaining = connection.execute(
-                "SELECT message_id, channel_id FROM partner_sources WHERE partner_id = ? ORDER BY created_at DESC LIMIT 1",
-                (partner_id,),
+def _remove_message_source_in_connection(
+    connection: sqlite3.Connection,
+    message_key: str,
+    timestamp: str,
+) -> list[int]:
+    """Remove one Discord post as a source, retaining servers with another live ad."""
+    rows = connection.execute(
+        """SELECT partner_id FROM partner_sources WHERE message_id = ?
+           UNION SELECT id AS partner_id FROM partners WHERE source_message_id = ?""",
+        (message_key, message_key),
+    ).fetchall()
+    affected = [int(row["partner_id"]) for row in rows]
+
+    connection.execute("DELETE FROM partner_sources WHERE message_id = ?", (message_key,))
+    connection.execute(
+        "DELETE FROM partner_category_links WHERE source_message_id = ? AND source = 'ai'",
+        (message_key,),
+    )
+    connection.execute(
+        "DELETE FROM partner_name_aliases WHERE source_message_id = ? AND source = 'message'",
+        (message_key,),
+    )
+
+    for partner_id in affected:
+        remaining = connection.execute(
+            """SELECT message_id, channel_id FROM partner_sources
+               WHERE partner_id = ? ORDER BY created_at DESC LIMIT 1""",
+            (partner_id,),
+        ).fetchone()
+        if remaining:
+            state_row = connection.execute(
+                "SELECT status, manual_fields, link_status FROM partners WHERE id = ?", (partner_id,)
             ).fetchone()
-            if remaining:
+            manual_fields = _load_manual_fields(state_row["manual_fields"] if state_row else "[]")
+            restore_status = None
+            if state_row and state_row["status"] == "deleted" and "status" not in manual_fields:
+                restore_status = "expired_link" if state_row["link_status"] == "expired" else "active"
+            if restore_status:
                 connection.execute(
-                    "UPDATE partners SET source_message_id = ?, source_channel_id = ?, updated_at = ? WHERE id = ?",
-                    (remaining["message_id"], remaining["channel_id"], timestamp, partner_id),
+                    """UPDATE partners SET source_message_id = ?, source_channel_id = ?,
+                       status = ?, updated_at = ? WHERE id = ?""",
+                    (remaining["message_id"], remaining["channel_id"], restore_status, timestamp, partner_id),
                 )
             else:
                 connection.execute(
-                    "UPDATE partners SET status = 'deleted', updated_at = ? WHERE id = ?",
-                    (timestamp, partner_id),
+                    """UPDATE partners SET source_message_id = ?, source_channel_id = ?, updated_at = ?
+                       WHERE id = ?""",
+                    (remaining["message_id"], remaining["channel_id"], timestamp, partner_id),
                 )
-        connection.execute(
-            "UPDATE processed_messages SET status = 'deleted', processed_at = ? WHERE message_id = ?",
-            (timestamp, message_key),
-        )
+        else:
+            # A source deletion is authoritative. A previous manual hide/delete must
+            # not keep a partner card alive after its last Discord advertisement vanished.
+            row = connection.execute(
+                "SELECT manual_fields FROM partners WHERE id = ?", (partner_id,)
+            ).fetchone()
+            manual_fields = _load_manual_fields(row["manual_fields"] if row else "[]")
+            manual_fields.discard("status")
+            connection.execute(
+                """UPDATE partners SET status = 'deleted', source_message_id = NULL,
+                   source_channel_id = NULL, manual_fields = ?, manual_override = ?, updated_at = ?
+                   WHERE id = ?""",
+                (json.dumps(sorted(manual_fields), ensure_ascii=False), 1 if manual_fields else 0, timestamp, partner_id),
+            )
+
+    connection.execute(
+        "UPDATE processed_messages SET status = 'deleted', processed_at = ?, next_retry_at = '' WHERE message_id = ?",
+        (timestamp, message_key),
+    )
     return affected
+
+
+def remove_message_sources(message_ids: list[int | str]) -> dict[str, int]:
+    """Atomically remove multiple deleted Discord posts and return affected counts."""
+    keys = list(dict.fromkeys(str(value).strip() for value in message_ids if str(value).strip()))
+    if not keys:
+        return {"messages": 0, "partners": 0}
+    timestamp = utc_now()
+    affected: set[int] = set()
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for message_key in keys:
+            affected.update(_remove_message_source_in_connection(connection, message_key, timestamp))
+    return {"messages": len(keys), "partners": len(affected)}
+
+
+def remove_message_source(message_id: int | str) -> list[int]:
+    message_key = str(message_id)
+    timestamp = utc_now()
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        affected = _remove_message_source_in_connection(connection, message_key, timestamp)
+    return affected
+
+
+def get_channel_partner_source_message_ids(channel_id: int | str) -> list[str]:
+    """Return only message IDs that currently support a partner in this channel."""
+    channel_key = str(channel_id)
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT message_id FROM partner_sources WHERE channel_id = ?
+               UNION SELECT source_message_id AS message_id FROM partners
+               WHERE source_channel_id = ? AND source_message_id IS NOT NULL AND source_message_id != ''""",
+            (channel_key, channel_key),
+        ).fetchall()
+    return [str(row["message_id"]) for row in rows if row["message_id"]]
+
+
+def reconcile_missing_channel_sources(
+    channel_id: int | str,
+    candidate_message_ids: list[int | str],
+    seen_message_ids: list[int | str] | set[int | str],
+) -> dict[str, int]:
+    """Prune only previously tracked source posts absent from a complete Discord history scan."""
+    candidates = {str(value).strip() for value in candidate_message_ids if str(value).strip()}
+    seen = {str(value).strip() for value in seen_message_ids if str(value).strip()}
+    missing = sorted(candidates - seen)
+    if not missing:
+        return {"messages": 0, "partners": 0}
+
+    timestamp = utc_now()
+    affected: set[int] = set()
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for message_key in missing:
+            affected.update(_remove_message_source_in_connection(connection, message_key, timestamp))
+    return {"messages": len(missing), "partners": len(affected)}
+
+
+def record_source_cleanup_result(removed_messages: int, checked_channels: int, failed_channels: int = 0) -> None:
+    timestamp = utc_now()
+    values = {
+        "source_cleanup_last_at": timestamp,
+        "source_cleanup_last_removed": str(max(0, int(removed_messages))),
+        "source_cleanup_last_checked_channels": str(max(0, int(checked_channels))),
+        "source_cleanup_last_failed_channels": str(max(0, int(failed_channels))),
+    }
+    with _connect() as connection:
+        for key, value in values.items():
+            connection.execute(
+                "INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value),
+            )
 
 def get_partner(partner_id: int) -> dict[str, Any] | None:
     with _connect() as connection:
@@ -1286,6 +1409,7 @@ def get_sync_status() -> dict[str, Any]:
         "bridge_transport_online": bridge["transport_online"],
         "bridge_discord_connected": bridge["discord_connected"],
         "bridge_last_seen_at": bridge["last_seen_at"],
+        "bridge_last_seen_seconds_ago": bridge.get("last_seen_seconds_ago"),
         "bridge_bot_user": bridge["bot_user"],
         "bridge_guild_name": bridge["guild_name"],
         "bridge_pending_commands": get_pending_bridge_command_count(),
@@ -1306,6 +1430,19 @@ def get_sync_status() -> dict[str, Any]:
             result["bot_online"] = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds() <= 120
         except (TypeError, ValueError):
             pass
+    try:
+        result["source_cleanup_last_removed"] = int(get_setting("source_cleanup_last_removed", "0"))
+    except (TypeError, ValueError):
+        result["source_cleanup_last_removed"] = 0
+    result["source_cleanup_last_at"] = get_setting("source_cleanup_last_at", "")
+    try:
+        result["source_cleanup_last_checked_channels"] = int(get_setting("source_cleanup_last_checked_channels", "0"))
+    except (TypeError, ValueError):
+        result["source_cleanup_last_checked_channels"] = 0
+    try:
+        result["source_cleanup_last_failed_channels"] = int(get_setting("source_cleanup_last_failed_channels", "0"))
+    except (TypeError, ValueError):
+        result["source_cleanup_last_failed_channels"] = 0
     return result
 
 
@@ -1315,20 +1452,31 @@ def get_bridge_status() -> dict[str, Any]:
     if not row:
         return {
             "transport_online": False, "discord_connected": False, "last_seen_at": "",
+            "last_seen_seconds_ago": None,
             "bot_user": "", "guild_name": "", "instance_id": "", "guild_count": 0,
         }
     result = dict(row)
     last_seen = str(result.get("last_seen_at") or "")
     online = False
+    last_seen_seconds_ago: float | None = None
     try:
         heartbeat = datetime.fromisoformat(last_seen)
-        online = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds() <= 75
+        if heartbeat.tzinfo is None:
+            heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds()
+        # Allow clock skew up to 30 seconds, but never treat a future timestamp
+        # as an indefinitely fresh heartbeat. The threshold follows the configured
+        # heartbeat interval to avoid false-offline status on slower connections.
+        last_seen_seconds_ago = round(max(0.0, age), 1)
+        online_threshold = max(75, int(settings.bot_bridge_interval) * 3 + 15)
+        online = -30 <= age <= online_threshold
     except (TypeError, ValueError):
         pass
     return {
         "transport_online": online,
-        "discord_connected": bool(result.get("discord_connected")),
+        "discord_connected": bool(result.get("discord_connected")) if online else False,
         "last_seen_at": last_seen,
+        "last_seen_seconds_ago": last_seen_seconds_ago,
         "bot_user": str(result.get("bot_user") or ""),
         "guild_name": str(result.get("guild_name") or ""),
         "instance_id": str(result.get("instance_id") or ""),
@@ -1376,6 +1524,19 @@ def record_bridge_heartbeat(bot_info: dict[str, Any], sync_info: dict[str, Any])
                     "INSERT INTO settings(key, value) VALUES (?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (setting_key, count_value),
+                )
+        for source_key, setting_key in (
+            ("source_cleanup_last_at", "source_cleanup_last_at"),
+            ("source_cleanup_last_removed", "source_cleanup_last_removed"),
+            ("source_cleanup_last_checked_channels", "source_cleanup_last_checked_channels"),
+            ("source_cleanup_last_failed_channels", "source_cleanup_last_failed_channels"),
+        ):
+            if source_key in sync_info:
+                value = str(sync_info.get(source_key) or "")[:80]
+                connection.execute(
+                    "INSERT INTO settings(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (setting_key, value),
                 )
         if sync_values:
             assignments = ", ".join(f"{key} = ?" for key in sync_values)
@@ -1514,8 +1675,15 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
                     if key in remote_manual_fields:
                         continue
                     values_to_update[key] = incoming[key]
+                # A deleted Discord source is authoritative: a manual web visibility
+                # override cannot keep a card online after its last source post vanished.
+                if incoming["status"] == "deleted":
+                    values_to_update["status"] = "deleted"
+                    remote_manual_fields.discard("status")
                 # Manual fields originating from the bot are also respected after syncing.
                 remote_manual_fields.update(incoming_manual)
+                if incoming["status"] == "deleted":
+                    remote_manual_fields.discard("status")
                 values_to_update["manual_fields"] = json.dumps(sorted(remote_manual_fields), ensure_ascii=False)
                 values_to_update["manual_override"] = 1 if remote_manual_fields else 0
                 values_to_update["updated_at"] = now

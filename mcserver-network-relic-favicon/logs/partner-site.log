@@ -1,15 +1,7 @@
-{"timestamp": "2026-12-05T11:26:45.167964+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796470005.1678267}
-{"timestamp": "2026-12-05T11:26:45.174207+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET http://testserver/api/bridge/commands \"HTTP/1.1 401 Unauthorized\"", "created": 1796470005.1740534}
-{"timestamp": "2026-12-05T11:26:45.183123+00:00", "level": "INFO", "logger": "web.api", "message": "A helyi Discord-bot állapota és partneradatai szinkronizálva.", "event": "bridge_heartbeat", "created": 1796470005.1830378}
-{"timestamp": "2026-12-05T11:26:45.184331+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST http://testserver/api/bridge/heartbeat \"HTTP/1.1 200 OK\"", "created": 1796470005.1842368}
-{"timestamp": "2026-12-05T11:26:45.188834+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET http://testserver/api/partners \"HTTP/1.1 200 OK\"", "created": 1796470005.1887453}
-{"timestamp": "2026-12-05T11:26:45.199119+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET http://testserver/api/bridge/commands \"HTTP/1.1 200 OK\"", "created": 1796470005.199036}
-{"timestamp": "2026-12-05T11:26:45.202834+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST http://testserver/api/bridge/commands/1/ack \"HTTP/1.1 200 OK\"", "created": 1796470005.2027528}
-{"timestamp": "2026-12-05T11:28:23.446992+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796470103.44682}
-{"timestamp": "2026-12-05T11:28:23.453735+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST http://testserver/api/bridge/heartbeat \"HTTP/1.1 401 Unauthorized\"", "created": 1796470103.4536316}
-{"timestamp": "2026-12-05T11:28:23.460153+00:00", "level": "INFO", "logger": "web.api", "message": "A helyi Discord-bot állapota és partneradatai szinkronizálva.", "event": "bridge_heartbeat", "created": 1796470103.4600646}
-{"timestamp": "2026-12-05T11:28:23.461319+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST http://testserver/api/bridge/heartbeat \"HTTP/1.1 200 OK\"", "created": 1796470103.4612317}
-{"timestamp": "2026-12-05T11:28:23.465902+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET http://testserver/api/partners \"HTTP/1.1 200 OK\"", "created": 1796470103.4658196}
-{"timestamp": "2026-12-05T11:28:23.476805+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: GET http://testserver/api/bridge/commands \"HTTP/1.1 200 OK\"", "created": 1796470103.4767067}
-{"timestamp": "2026-12-05T11:28:23.479608+00:00", "level": "INFO", "logger": "httpx", "message": "HTTP Request: POST http://testserver/api/bridge/commands/1/ack \"HTTP/1.1 200 OK\"", "created": 1796470103.479533}
-{"timestamp": "2026-12-05T11:29:28.267027+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796470168.2632174}
+{"timestamp": "2026-12-05T17:26:57.466380+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796491617.466099}
+{"timestamp": "2026-12-05T17:26:57.466672+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796491617.4665387}
+{"timestamp": "2026-12-05T17:26:57.466940+00:00", "level": "INFO", "logger": "__main__", "message": "Discord bot csatlakozásának indítása", "event": "discord_login_start", "created": 1796491617.4668398}
+{"timestamp": "2026-12-05T17:26:57.467055+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796491617.4669993}
+{"timestamp": "2026-12-05T17:26:57.583573+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796491617.5833519}
+{"timestamp": "2026-12-05T17:26:58.495675+00:00", "level": "CRITICAL", "logger": "__main__", "message": "A Discord nem fogadta el a DISCORD_TOKEN értékét. Ellenőrizd a Render Environment beállítását; a bot nem fogja ismételten próbálgatni a hibás tokent.", "created": 1796491618.4955254}
+{"timestamp": "2026-12-05T17:28:27.842115+00:00", "level": "INFO", "logger": "web.api", "message": "Adminbelépés sikeres", "event": "admin_login_success", "created": 1796491707.8419693}

@@ -49,6 +49,8 @@ Szabályok:
 - A leírásból hagyd ki a Discord egyéni emojikódokat, említéseket, csatorna-/szerepazonosítókat, markdown jeleket, csillagokat, díszítő vonalakat, IP-címet, portot, webcímet, meghívólinket és csatlakozási útmutatót.
 - Ne használj emojit, markdown formázást, idézőjelet vagy reklámozó túlzásokat. Ne ismételd meg a szerver nevét.
 - Csak a hirdetésből ténylegesen megismerhető előnyöket és játékmódokat írd le. Ne találj ki funkciókat. Ha kevés az információ, adj rövid, semleges leírást a biztosan ismert játékmódról.
+- Soha ne állíts tényként játékosszámot, verziót, uptime-ot, egyedi pluginokat, gazdaságot, rangrendszert, crossplayt, staff-minőséget, aktív közösséget vagy pay-to-win státuszt, ha ezt a hirdetés konkrétan nem írja.
+- A meghívó API-ból származó Discord-taglétszám és online jelenlét nem Minecraft-játékosszám; ezek nem kerülhetnek a leírásba.
 - A tags legfeljebb 4 rövid kulcsszó.
 - Az invite_links tömbbe csak a szövegben ténylegesen szereplő Discord-meghívók kerülhetnek.
 - A confidence 0 és 1 közötti szám. Ismeretlen nevet üres szövegként adj vissza.
@@ -256,7 +258,7 @@ class PartnerExtractor:
             if not isinstance(raw, dict) or raw.get("is_partner_post") is not True:
                 continue
             name = str(raw.get("name") or "").strip()[:100]
-            description = clean_partner_summary(str(raw.get("description") or ""), max_length=180)
+            description = clean_partner_summary(str(raw.get("description") or ""), max_length=140)
             raw_categories = raw.get("categories")
             if not isinstance(raw_categories, list):
                 raw_categories = [raw.get("category", "other")]

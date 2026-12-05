@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100b08">
-  <meta name="mcserver-build" content="20261205-v14-partners-home-readable-numbers">
+  <meta name="mcserver-build" content="20261205-v21-quality-and-resilience">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Magyar Minecraft-szerverek egy helyen. Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a Discord-szerverükre.">
   <meta property="og:type" content="website">
@@ -12,13 +12,13 @@
   <meta property="og:description" content="Magyar Minecraft-szerverek egy helyen. Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a Discord-szerverükre.">
   <meta property="og:site_name" content="MCSERVER NETWORK┃HU">
   <title>MCSERVER NETWORK┃HU | Magyar Minecraft-szerverek</title>
-  <link rel="icon" href="/favicon.ico?v=20261205-v14-partners-home-readable-numbers" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v14-partners-home-readable-numbers">
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v14-partners-home-readable-numbers">
+  <link rel="icon" href="/favicon.ico?v=20261205-v21-quality-and-resilience" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v21-quality-and-resilience">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v21-quality-and-resilience">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/atlas.css?v=20261205-v14-partners-home-readable-numbers">
+  <link rel="stylesheet" href="/static/atlas.css?v=20261205-v21-quality-and-resilience">
   <script>
     window.__mcPartnerAppStarted = false;
     window.__mcPartnerAppReady = false;
@@ -63,11 +63,11 @@
       }, 12000);
     });
   </script>
-  <script src="/static/app.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
-  <script src="/static/vendor/gsap.min.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
-  <script src="/static/vendor/ScrollTrigger.min.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
-  <script src="/static/vendor/lenis.min.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
-  <script src="/static/site.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
+  <script src="/static/app.js?v=20261205-v21-quality-and-resilience" defer></script>
+  <script src="/static/vendor/gsap.min.js?v=20261205-v21-quality-and-resilience" defer></script>
+  <script src="/static/vendor/ScrollTrigger.min.js?v=20261205-v21-quality-and-resilience" defer></script>
+  <script src="/static/vendor/lenis.min.js?v=20261205-v21-quality-and-resilience" defer></script>
+  <script src="/static/site.js?v=20261205-v21-quality-and-resilience" defer></script>
 </head>
 <body class="site-body">
 
@@ -112,14 +112,15 @@
     <div class="home-landing" id="home-landing" hidden>
       <section class="hero">
         <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+        <div class="voxel-embers" aria-hidden="true"></div>
         <div class="hero-inner page-container">
-          <p class="hero-kicker">MCSERVER NETWORK┃HU / BEMUTATKOZÁS</p>
-          <h1 id="home-title" class="hero-title"><span class="ln"><span>Magyar Minecraft-szerverek</span></span><span class="ln"><span><em>egy helyen.</em></span></span></h1>
+          <p class="hero-kicker"><span class="hero-status-dot" aria-hidden="true"></span> MAGYAR MINECRAFT-SZERVEREK / KÖZÖSSÉGEK</p>
+          <h1 id="home-title" class="hero-title"><span class="ln"><span>Találd meg</span></span><span class="ln"><span><em>a saját világod.</em></span></span></h1>
           <div class="hero-foot">
-            <p class="hero-lead">Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a kiválasztott szerver Discord-meghívójával.</p>
+            <p class="hero-lead">Fedezd fel a magyar Minecraft-közösségeket. Válassz játékmódot, ismerd meg a szervereket, és csatlakozz ahhoz a világhoz, ahol szívesen játszanál.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="/partnerek"><span>Szerverlista megnyitása</span></a>
-              <a class="btn btn-ghost" href="/jatekmodok"><span>Játékmódok</span></a>
+              <a class="btn btn-primary" href="/partnerek"><span>Szerverek böngészése</span><i aria-hidden="true">↗</i></a>
+              <a class="btn btn-ghost" href="/jatekmodok"><span>Játékmódok</span><i aria-hidden="true">↓</i></a>
             </div>
           </div>
           <div class="hero-stats">
@@ -180,6 +181,7 @@
 
     <section class="category-cover" id="hero-section" hidden data-theme="kitpvp" aria-labelledby="hero-title">
       <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+      <div class="voxel-embers" aria-hidden="true"></div>
       <div class="category-inner page-container">
         <p class="category-kicker"><span id="visual-label-text">JÁTÉKMÓD</span><span id="hero-kicker">MCSERVER NETWORK┃HU</span></p>
         <h1 id="hero-title" class="category-title">KitPvP <em>szerverek.</em></h1>

@@ -72,6 +72,7 @@ class PartnerProcessor:
         self.invites = InviteResolver()
         self.semaphore = asyncio.Semaphore(1)
         self.inflight_ids: set[str] = set()
+        self.deleted_message_ids: set[str] = set()
         self.inflight_lock = asyncio.Lock()
 
     @staticmethod
@@ -93,6 +94,8 @@ class PartnerProcessor:
     async def process_message(self, message: Any, skip_processed: bool = False) -> dict[str, int | bool]:
         message_key = str(message.id)
         async with self.inflight_lock:
+            if message_key in self.deleted_message_ids:
+                return {"skipped": True, "created": 0, "partners": 0}
             if message_key in self.inflight_ids:
                 return {"skipped": True, "created": 0, "partners": 0}
             if skip_processed and await asyncio.to_thread(db.is_message_processed, message.id):
@@ -102,7 +105,15 @@ class PartnerProcessor:
             return await self._process_message(message)
         finally:
             async with self.inflight_lock:
-                self.inflight_ids.discard(message_key)
+                # A delete gateway event can arrive while Groq is processing this
+                # post. Apply its tombstone after the in-flight write completes so
+                # a late AI response can never resurrect a deleted web card.
+                try:
+                    if message_key in self.deleted_message_ids:
+                        await asyncio.to_thread(db.remove_message_source, message_key)
+                finally:
+                    self.deleted_message_ids.discard(message_key)
+                    self.inflight_ids.discard(message_key)
 
     async def _process_message(self, message: Any) -> dict[str, int | bool]:
         text_content = self.message_to_text(message)
@@ -379,10 +390,35 @@ class PartnerProcessor:
         return {"retried": retried, "failed": failed}
 
     async def delete_message(self, message_id: int) -> None:
-        affected = await asyncio.to_thread(db.remove_message_source, message_id)
+        message_key = str(message_id)
+        async with self.inflight_lock:
+            if message_key in self.inflight_ids:
+                self.deleted_message_ids.add(message_key)
+                affected: list[int] = []
+            else:
+                affected = await asyncio.to_thread(db.remove_message_source, message_key)
         logger.info(
             "Üzenethez tartozó partnerkapcsolatok frissítve.",
-            extra={"event": "message_deleted", "message_id": str(message_id), "count": len(affected)},
+            extra={"event": "message_deleted", "message_id": message_key, "count": len(affected), "deferred_for_inflight": message_key in self.deleted_message_ids},
+        )
+
+    async def delete_messages(self, message_ids: Any) -> None:
+        ids = list(dict.fromkeys(str(value) for value in (message_ids or []) if str(value).isdigit()))
+        if not ids:
+            return
+        async with self.inflight_lock:
+            deferred = [message_id for message_id in ids if message_id in self.inflight_ids]
+            self.deleted_message_ids.update(deferred)
+            immediate = [message_id for message_id in ids if message_id not in self.inflight_ids]
+            result = await asyncio.to_thread(db.remove_message_sources, immediate) if immediate else {"messages": 0, "partners": 0}
+        logger.info(
+            "Tömeges Discord-üzenettörlés szinkronizálva.",
+            extra={
+                "event": "bulk_messages_deleted",
+                "messages": result.get("messages", 0) + len(deferred),
+                "partners": result.get("partners", 0),
+                "deferred_for_inflight": len(deferred),
+            },
         )
 
     async def refresh_invites(self) -> dict[str, int]:

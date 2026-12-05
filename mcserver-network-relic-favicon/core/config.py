@@ -35,6 +35,16 @@ def _safe_int(value: str | None, default: int, minimum: int, maximum: int) -> in
     return max(minimum, min(parsed, maximum))
 
 
+def _safe_float(value: str | None, default: float, minimum: float, maximum: float) -> float:
+    try:
+        parsed = float(value or default)
+    except (TypeError, ValueError):
+        parsed = default
+    if not (parsed == parsed):  # NaN guard
+        parsed = default
+    return max(minimum, min(parsed, maximum))
+
+
 def _parse_channel_category_map(value: str | None) -> dict[int, str]:
     result: dict[int, str] = {}
     if not value:
@@ -72,6 +82,7 @@ class Settings:
     bot_bridge_url: str
     bot_bridge_token: str
     bot_bridge_interval: int
+    discord_invite_min_interval_seconds: float
 
 
 def load_settings() -> Settings:
@@ -104,6 +115,7 @@ def load_settings() -> Settings:
         bot_bridge_url=os.getenv("BOT_BRIDGE_URL", "").strip().rstrip("/"),
         bot_bridge_token=os.getenv("BOT_BRIDGE_TOKEN", "").strip(),
         bot_bridge_interval=_safe_int(os.getenv("BOT_BRIDGE_INTERVAL"), 15, 10, 120),
+        discord_invite_min_interval_seconds=_safe_float(os.getenv("DISCORD_INVITE_MIN_INTERVAL_SECONDS"), 1.25, 0.5, 10.0),
     )
 
 

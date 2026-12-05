@@ -192,25 +192,54 @@ class RenderBridge:
             "A Render-híd elindult; a bot a web API-hoz kifelé csatlakozik.",
             extra={"event": "render_bridge_started", "url": settings.bot_bridge_url, "interval": settings.bot_bridge_interval},
         )
+        base_interval = max(10, int(settings.bot_bridge_interval))
+        failure_count = 0
         while not self.bot.is_closed():
+            delay = base_interval
             try:
                 # Előbb átvesszük a webes adminfeladatokat, utána küldjük az aktuális állapotot.
                 await self._poll_commands()
                 await self._publish_heartbeat()
+                if failure_count:
+                    logger.info(
+                        "A Render-híd kapcsolata helyreállt.",
+                        extra={"event": "render_bridge_recovered", "previous_failures": failure_count},
+                    )
+                failure_count = 0
             except httpx.HTTPStatusError as exc:
                 status_code = exc.response.status_code if exc.response is not None else 0
+                failure_count += 1
+                retry_after = None
+                if exc.response is not None:
+                    try:
+                        retry_after = float(exc.response.headers.get("Retry-After", ""))
+                    except (TypeError, ValueError):
+                        retry_after = None
+                exponential = min(base_interval * (2 ** min(failure_count - 1, 5)), 300)
+                delay = min(max(retry_after or exponential, base_interval), 3600)
                 if status_code in {401, 403}:
+                    delay = max(delay, 300)
                     logger.error(
                         "A Render-híd hitelesítése sikertelen. Ellenőrizd, hogy a BOT_BRIDGE_TOKEN ugyanaz-e a Renderen és a helyi gépen.",
-                        extra={"event": "render_bridge_auth_failed", "status": status_code},
+                        extra={"event": "render_bridge_auth_failed", "status": status_code, "retry_in_seconds": delay},
                     )
                 else:
                     logger.warning(
-                        "A Render-híd HTTP-hibát adott; a következő ciklusban újrapróbálkozunk.",
-                        extra={"event": "render_bridge_http_error", "status": status_code},
+                        "A Render-híd HTTP-hibát adott; fokozatos várakozás után próbálkozunk újra.",
+                        extra={"event": "render_bridge_http_error", "status": status_code, "retry_in_seconds": delay, "failure_count": failure_count},
                     )
             except (httpx.HTTPError, OSError, ValueError):
-                logger.exception("A Render-híd átmenetileg nem érhető el; a bot folytatja a működést.", extra={"event": "render_bridge_connection_error"})
+                failure_count += 1
+                delay = min(base_interval * (2 ** min(failure_count - 1, 5)), 300)
+                logger.exception(
+                    "A Render-híd átmenetileg nem érhető el; a bot folytatja a működést.",
+                    extra={"event": "render_bridge_connection_error", "retry_in_seconds": delay, "failure_count": failure_count},
+                )
             except Exception:
-                logger.exception("Váratlan hiba történt a Render-híd ciklusában; a következő ciklusban újrapróbálkozunk.", extra={"event": "render_bridge_unexpected_error"})
-            await asyncio.sleep(settings.bot_bridge_interval)
+                failure_count += 1
+                delay = min(base_interval * (2 ** min(failure_count - 1, 5)), 300)
+                logger.exception(
+                    "Váratlan hiba történt a Render-híd ciklusában; fokozatos várakozás után próbálkozunk újra.",
+                    extra={"event": "render_bridge_unexpected_error", "retry_in_seconds": delay, "failure_count": failure_count},
+                )
+            await asyncio.sleep(delay)
