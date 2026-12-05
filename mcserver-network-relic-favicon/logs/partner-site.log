@@ -1,0 +1,72 @@
+{"timestamp": "2026-12-05T07:48:01.934908+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796456881.9348173}
+{"timestamp": "2026-12-05T07:48:18.572418+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796456898.572335}
+{"timestamp": "2026-12-05T07:48:30.804083+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796456910.8039877}
+{"timestamp": "2026-12-05T07:50:23.807311+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457023.8072221}
+{"timestamp": "2026-12-05T08:00:33.446907+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457633.446705}
+{"timestamp": "2026-12-05T08:01:31.193681+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457691.1935833}
+{"timestamp": "2026-12-05T08:02:20.815316+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457740.8152156}
+{"timestamp": "2026-12-05T08:03:13.420466+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457793.4203615}
+{"timestamp": "2026-12-05T08:03:53.729370+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796457833.7292862}
+{"timestamp": "2026-12-05T08:16:44.458901+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796458604.4587905}
+{"timestamp": "2026-12-05T08:24:49.273487+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459089.2734177}
+{"timestamp": "2026-12-05T08:31:51.498328+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459511.4982326}
+{"timestamp": "2026-12-05T08:32:35.718266+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459555.718188}
+{"timestamp": "2026-12-05T08:34:14.075045+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459654.074969}
+{"timestamp": "2026-12-05T08:35:16.769068+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459716.7689812}
+{"timestamp": "2026-12-05T08:35:44.546896+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796459744.5467722}
+{"timestamp": "2026-12-05T09:01:07.868031+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796461267.867873}
+{"timestamp": "2026-12-05T09:47:09.170415+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464029.1702929}
+{"timestamp": "2026-12-05T09:47:09.225422+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464029.225307}
+{"timestamp": "2026-12-05T09:47:09.225466+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464029.225446}
+{"timestamp": "2026-12-05T09:47:09.225526+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464029.2255096}
+{"timestamp": "2026-12-05T09:47:09.516327+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796464029.5162275}
+{"timestamp": "2026-12-05T09:47:19.570741+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464039.5706036}
+{"timestamp": "2026-12-05T09:47:19.573996+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464039.5739276}
+{"timestamp": "2026-12-05T09:47:19.574036+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464039.5740151}
+{"timestamp": "2026-12-05T09:47:19.574083+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464039.5740678}
+{"timestamp": "2026-12-05T09:47:40.201799+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464060.1975734}
+{"timestamp": "2026-12-05T09:47:40.337122+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464060.3370252}
+{"timestamp": "2026-12-05T09:47:40.337163+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464060.3371427}
+{"timestamp": "2026-12-05T09:47:40.337219+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464060.3372037}
+{"timestamp": "2026-12-05T09:47:40.341328+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796464060.3412588}
+{"timestamp": "2026-12-05T09:47:50.963920+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464070.9638066}
+{"timestamp": "2026-12-05T09:47:50.975171+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464070.975077}
+{"timestamp": "2026-12-05T09:47:50.975214+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464070.9751925}
+{"timestamp": "2026-12-05T09:47:50.975269+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464070.9752543}
+{"timestamp": "2026-12-05T09:47:51.205008+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464071.2048979}
+{"timestamp": "2026-12-05T09:47:51.212399+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464071.2123191}
+{"timestamp": "2026-12-05T09:47:51.212440+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464071.2124186}
+{"timestamp": "2026-12-05T09:47:51.212490+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464071.2124755}
+{"timestamp": "2026-12-05T09:47:51.404416+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796464071.4043374}
+{"timestamp": "2026-12-05T09:48:09.168164+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464089.1680272}
+{"timestamp": "2026-12-05T09:48:09.176901+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464089.1768067}
+{"timestamp": "2026-12-05T09:48:09.176946+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464089.1769233}
+{"timestamp": "2026-12-05T09:48:09.177002+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464089.176987}
+{"timestamp": "2026-12-05T09:48:09.424293+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796464089.4242046}
+{"timestamp": "2026-12-05T09:48:19.593908+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464099.5938067}
+{"timestamp": "2026-12-05T09:48:19.597064+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464099.596995}
+{"timestamp": "2026-12-05T09:48:19.597105+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464099.597084}
+{"timestamp": "2026-12-05T09:48:19.597152+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464099.5971358}
+{"timestamp": "2026-12-05T09:48:26.870262+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464106.8701727}
+{"timestamp": "2026-12-05T09:48:26.986183+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464106.9860687}
+{"timestamp": "2026-12-05T09:48:26.986228+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464106.9862063}
+{"timestamp": "2026-12-05T09:48:26.986285+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464106.9862697}
+{"timestamp": "2026-12-05T09:48:27.012497+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796464107.0124233}
+{"timestamp": "2026-12-05T09:48:37.296269+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464117.2961278}
+{"timestamp": "2026-12-05T09:48:37.300741+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464117.3005948}
+{"timestamp": "2026-12-05T09:48:37.300816+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464117.3007782}
+{"timestamp": "2026-12-05T09:48:37.300893+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464117.300866}
+{"timestamp": "2026-12-05T09:48:47.551516+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464127.5514152}
+{"timestamp": "2026-12-05T09:48:47.554734+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464127.554619}
+{"timestamp": "2026-12-05T09:48:47.554781+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464127.5547578}
+{"timestamp": "2026-12-05T09:48:47.554830+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464127.5548136}
+{"timestamp": "2026-12-05T09:48:57.813187+00:00", "level": "WARNING", "logger": "__main__", "message": "A PARTNER_CHANNEL_IDS üres; a bot nem figyel partnercsatornákat.", "created": 1796464137.8130565}
+{"timestamp": "2026-12-05T09:48:57.816336+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796464137.8162534}
+{"timestamp": "2026-12-05T09:48:57.816384+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796464137.8163593}
+{"timestamp": "2026-12-05T09:48:57.816451+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796464137.8164341}
+{"timestamp": "2026-12-05T10:09:12.136136+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796465352.1359293}
+{"timestamp": "2026-12-05T10:09:12.136305+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796465352.136223}
+{"timestamp": "2026-12-05T10:09:12.136473+00:00", "level": "INFO", "logger": "__main__", "message": "Discord bot csatlakozásának indítása", "event": "discord_login_start", "created": 1796465352.1364202}
+{"timestamp": "2026-12-05T10:09:12.136561+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796465352.1365232}
+{"timestamp": "2026-12-05T10:09:12.273547+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796465352.273413}
+{"timestamp": "2026-12-05T10:09:12.315334+00:00", "level": "CRITICAL", "logger": "__main__", "message": "A Discord nem fogadta el a DISCORD_TOKEN értékét. Ellenőrizd a Render Environment beállítását; a bot nem fogja ismételten próbálgatni a hibás tokent.", "created": 1796465352.315199}

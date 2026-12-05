@@ -1,0 +1,10 @@
+[
+  {"key": "kitpvp", "name": "KitPvP", "emoji": "⚡", "color": "#e2a932", "sort_order": 10},
+  {"key": "kingdoms", "name": "Kingdoms", "emoji": "👑", "color": "#b983ea", "sort_order": 20},
+  {"key": "smp", "name": "SMP", "emoji": "👥", "color": "#7cc25b", "sort_order": 30},
+  {"key": "minigames", "name": "Minigames", "emoji": "🎮", "color": "#6a8fee", "sort_order": 40},
+  {"key": "oneblock", "name": "OneBlock", "emoji": "🌍", "color": "#4fd0b0", "sort_order": 50},
+  {"key": "skypvp", "name": "SkyPvP", "emoji": "☁️", "color": "#8cc6f4", "sort_order": 60},
+  {"key": "duels", "name": "Duels", "emoji": "⚔️", "color": "#e2514a", "sort_order": 70},
+  {"key": "other", "name": "Egyéb", "emoji": "🪽", "color": "#dc8e62", "sort_order": 999}
+]

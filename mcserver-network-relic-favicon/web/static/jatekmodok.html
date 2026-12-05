@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b08">
+  <meta name="mcserver-build" content="20261205-v13-minecraft-font">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Magyar Minecraft-szerverek játékmód szerint: KitPvP, Kingdoms, SMP, Minigames, OneBlock, SkyPvP, Duels és egyéb közösségek.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Játékmódok | MCSERVER NETWORK┃HU">
+  <meta property="og:description" content="Magyar Minecraft-szerverek játékmód szerint: KitPvP, Kingdoms, SMP, Minigames, OneBlock, SkyPvP, Duels és egyéb közösségek.">
+  <meta property="og:site_name" content="MCSERVER NETWORK┃HU">
+  <title>Játékmódok | MCSERVER NETWORK┃HU</title>
+  <link rel="icon" href="/favicon.ico?v=20261205-v13-minecraft-font" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v13-minecraft-font">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v13-minecraft-font">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/atlas.css?v=20261205-v13-minecraft-font">
+
+  <script src="/static/vendor/gsap.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/vendor/ScrollTrigger.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/vendor/lenis.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/site.js?v=20261205-v13-minecraft-font" defer></script>
+</head>
+<body class="site-body">
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="MCSERVER NETWORK┃HU, főoldal">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-name"><strong id="brand-title">MCSERVER NETWORK┃HU</strong><small>Magyar Minecraft-közösségek</small></span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">
+        <span class="menu-toggle-label"><span class="l-closed">Menü</span><span class="l-open">Bezár</span></span>
+        <span class="menu-toggle-lines" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="menu" id="menu" aria-hidden="true">
+    <div class="menu-inner">
+      <nav class="menu-nav" aria-label="Főmenü">
+        <a class="menu-link" href="/" data-nav="home"><span class="menu-idx">01</span><span class="menu-label">Főoldal</span></a>
+        <a class="menu-link" href="/partnerek" data-nav="all"><span class="menu-idx">02</span><span class="menu-label">Szerverlista</span></a>
+        <a class="menu-link" href="/jatekmodok" data-nav="modes"><span class="menu-idx">03</span><span class="menu-label">Játékmódok</span></a>
+        <a class="menu-link" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span class="menu-idx">04</span><span class="menu-label">Discord <span aria-hidden="true">↗</span></span></a>
+      </nav>
+      <div class="menu-side">
+        <p>Magyar Minecraft-szerverek és közösségek egy helyen.</p>
+        <p class="menu-legal"><a href="/eula">Felhasználási feltételek</a><a href="/adatkezeles">Adatkezelés</a><a href="/sutik">Sütik</a><a href="/impresszum">Impresszum</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader-inner">
+      <svg class="loader-mark" viewBox="0 0 42 42"><circle class="lm-ring" cx="21" cy="21" r="18.5"/><path class="lm-glyph" d="M12 28V14l9 8 9-8v14M8 21h4m18 0h4"/></svg>
+      <div class="loader-meta"><span class="loader-name">MCSERVER NETWORK┃HU</span><span class="loader-count" id="loader-count">0</span></div>
+      <div class="loader-bar"><i id="loader-bar"></i></div>
+    </div>
+  </div>
+  <div class="curtain" id="curtain" aria-hidden="true"></div>
+
+  <main>
+    <div class="home-landing">
+      <section class="hero hero-compact">
+        <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+        <div class="hero-inner page-container">
+          <p class="hero-kicker">Játékmódok</p>
+          <h1 class="hero-title hero-title-sm"><span class="ln"><span>Melyik játékmódot</span></span><span class="ln"><span><em>keresed?</em></span></span></h1>
+          <p class="hero-lead">Nyolc játékmód szerint rendezve. Válassz egyet, és nézd meg a hozzá tartozó közösségeket.</p>
+        </div>
+      </section>
+
+      <section class="mode-list page-container" aria-label="Játékmódok listája">
+        <a class="mode-row" data-cat="kitpvp" href="/kitpvp" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"/><path d="M3 17l4 4M21 17l-4 4"/></svg></span>
+          <span class="mode-row-idx">01</span>
+          <span class="mode-row-name">KitPvP</span>
+          <span class="mode-row-desc">Kit-alapú párbajok és gyors harc</span>
+          <span class="mode-row-count" data-count-for="kitpvp">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="kingdoms" href="/kingdoms" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/></svg></span>
+          <span class="mode-row-idx">02</span>
+          <span class="mode-row-name">Kingdoms</span>
+          <span class="mode-row-desc">Királyságok, szövetségek és területek</span>
+          <span class="mode-row-count" data-count-for="kingdoms">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="smp" href="/smp" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 12c-4.4 0-6.5-2.6-6.5-6.5 4.4 0 6.5 2.4 6.5 6.5z"/><path d="M12 14.5c4 0 6-2.8 6-6.5-4 0-6 2.5-6 6.5z"/></svg></span>
+          <span class="mode-row-idx">03</span>
+          <span class="mode-row-name">SMP</span>
+          <span class="mode-row-desc">Túlélés és közös építkezés</span>
+          <span class="mode-row-count" data-count-for="smp">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="minigames" href="/minigames" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7.5" width="19" height="10" rx="5"/><path d="M7.5 12.5h3M9 11v3"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="17.5" cy="13.5" r=".6"/></svg></span>
+          <span class="mode-row-idx">04</span>
+          <span class="mode-row-name">Minigames</span>
+          <span class="mode-row-desc">Rövid, többféle minijáték</span>
+          <span class="mode-row-count" data-count-for="minigames">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="oneblock" href="/oneblock" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span>
+          <span class="mode-row-idx">05</span>
+          <span class="mode-row-name">OneBlock</span>
+          <span class="mode-row-desc">Fejlődés egyetlen blokkból</span>
+          <span class="mode-row-count" data-count-for="oneblock">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="skypvp" href="/skypvp" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 18.5a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.6-1.2A4 4 0 0 1 17.5 18.5z"/></svg></span>
+          <span class="mode-row-idx">06</span>
+          <span class="mode-row-name">SkyPvP</span>
+          <span class="mode-row-desc">Harc az égi szigeteken</span>
+          <span class="mode-row-count" data-count-for="skypvp">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="duels" href="/duels" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>
+          <span class="mode-row-idx">07</span>
+          <span class="mode-row-name">Duels</span>
+          <span class="mode-row-desc">Egy az egy elleni versenyek</span>
+          <span class="mode-row-count" data-count-for="duels">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="mode-row" data-cat="other" href="/egyeb" data-reveal>
+          <span class="mode-row-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="mode-row-idx">08</span>
+          <span class="mode-row-name">Egyéb</span>
+          <span class="mode-row-desc">Más játékmódok és egyedi közösségek</span>
+          <span class="mode-row-count" data-count-for="other">…</span>
+          <span class="mode-arrow" aria-hidden="true">↗</span>
+        </a>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main page-container">
+      <div>
+        <strong id="footer-community-name">MCSERVER NETWORK┃HU</strong>
+        <p>Magyar Minecraft-szerverek és közösségek egy helyen.</p>
+      </div>
+      <nav class="footer-links" aria-label="Lábléc navigáció">
+        <a href="/partnerek">Szerverlista</a>
+        <a href="/jatekmodok">Játékmódok</a>
+        <a href="/eula">Felhasználási feltételek</a>
+        <a href="/adatkezeles">Adatkezelési tájékoztató</a>
+        <a href="/sutik">Sütik</a>
+        <a href="/impresszum">Impresszum</a>
+      </nav>
+    </div>
+    <div class="footer-bottom page-container"><span>© <span id="year-now"></span> MCSERVER NETWORK┃HU</span><a href="/admin" class="footer-admin">Admin</a></div>
+  </footer>
+
+  <script>
+    (() => {
+      fetch("/api/categories", { cache: "no-store" })
+        .then((r) => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+        .then((list) => {
+          const items = Array.isArray(list) ? list : (list.categories || []);
+          items.forEach((item) => {
+            const el = document.querySelector(`[data-count-for="${item.key}"]`);
+            if (el) el.textContent = `${item.count || 0} szerver`;
+          });
+        })
+        .catch(() => document.querySelectorAll("[data-count-for]").forEach((el) => { el.textContent = "nincs adat"; }));
+    })();
+  </script>
+</body>
+</html>

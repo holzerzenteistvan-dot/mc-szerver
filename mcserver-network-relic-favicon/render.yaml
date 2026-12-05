@@ -1,0 +1,38 @@
+# Render Blueprint: egy webszolgáltatás, amely a weboldalt és a Discord-botot is futtatja.
+# A bot és a web ugyanazt az SQLite-fájlt használja, ezért ugyanabban a szolgáltatásban kell futniuk.
+# A tartós lemez (disk) fizetős csomagot igényel; enélkül a partneradatok újratelepítéskor elvesznek.
+services:
+  - type: web
+    name: mcserver-network
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash run.sh
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: DATABASE_PATH
+        value: /var/data/partners.db
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: PARTNER_CHANNEL_IDS
+        sync: false
+      - key: PARTNER_CHANNEL_CATEGORY_MAP
+        sync: false
+      - key: ADMIN_ROLE_IDS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+    disk:
+      name: partner-data
+      mountPath: /var/data
+      sizeGB: 1

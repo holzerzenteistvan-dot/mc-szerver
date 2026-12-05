@@ -1,0 +1,7 @@
+/* Shared legal-page finishing rules. The visual system itself lives in style.css. */
+.legal-body .brand { min-width: 0; }
+.legal-body .brand-emblem { width: 40px; height: 40px; flex-basis: 40px; }
+.legal-footer .footer-right { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.legal-footer .footer-right a { color: #806b58; font-family: var(--display); font-size: 8px; text-decoration: none; }
+.legal-footer .footer-right a:hover { color: var(--accent-bright); }
+.legal-body .footer-center { color: var(--muted); }

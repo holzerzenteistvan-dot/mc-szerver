@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b08">
+  <meta name="mcserver-build" content="20261205-v13-minecraft-font">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Magyar Minecraft-szerverek egy helyen. Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a Discord-szerverükre.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MCSERVER NETWORK┃HU | Magyar Minecraft-szerverek">
+  <meta property="og:description" content="Magyar Minecraft-szerverek egy helyen. Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a Discord-szerverükre.">
+  <meta property="og:site_name" content="MCSERVER NETWORK┃HU">
+  <title>MCSERVER NETWORK┃HU | Magyar Minecraft-szerverek</title>
+  <link rel="icon" href="/favicon.ico?v=20261205-v13-minecraft-font" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v13-minecraft-font">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v13-minecraft-font">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/atlas.css?v=20261205-v13-minecraft-font">
+  <script>
+    window.__mcPartnerAppStarted = false;
+    window.__mcPartnerAppReady = false;
+    window.addEventListener("error", function (event) {
+      const area = document.getElementById("content-area");
+      const count = document.getElementById("result-count");
+      if (!area || !count || !event.message) return;
+      window.__mcPartnerAppReady = false;
+      count.textContent = "A megjelenítő hibába ütközött";
+      area.setAttribute("aria-busy", "false");
+      area.replaceChildren();
+      const box = document.createElement("div");
+      box.className = "empty-directory error-directory";
+      const heading = document.createElement("h3");
+      heading.textContent = "Nem sikerült betölteni a partnerlistát";
+      const detail = document.createElement("p");
+      detail.textContent = "Frissítsd az oldalt. Ha a hiba megismétlődik, ellenőrizd a böngésző konzolját.";
+      box.append(heading, detail);
+      area.append(box);
+    });
+    window.addEventListener("load", function () {
+      window.setTimeout(function () {
+        if (window.__mcPartnerAppReady) return;
+        const area = document.getElementById("content-area");
+        const count = document.getElementById("result-count");
+        if (!area || !count) return;
+        count.textContent = "A partnerlista nem indult el";
+        area.setAttribute("aria-busy", "false");
+        if (!area.children.length || area.querySelector(".skeleton-card")) {
+          area.replaceChildren();
+          const box = document.createElement("div");
+          box.className = "empty-directory error-directory";
+          const heading = document.createElement("h3");
+          heading.textContent = "Nem sikerült betölteni a szervereket";
+          const detail = document.createElement("p");
+          detail.textContent = window.__mcPartnerAppStarted
+            ? "A megjelenítő nem fejezte be az első betöltést. Ellenőrizd a /api/partners végpontot."
+            : "Ellenőrizd a /static/app.js elérhetőségét, majd töltsd újra az oldalt.";
+          box.append(heading, detail);
+          area.append(box);
+        }
+      }, 12000);
+    });
+  </script>
+  <script src="/static/app.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/vendor/gsap.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/vendor/ScrollTrigger.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/vendor/lenis.min.js?v=20261205-v13-minecraft-font" defer></script>
+  <script src="/static/site.js?v=20261205-v13-minecraft-font" defer></script>
+</head>
+<body class="site-body">
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="MCSERVER NETWORK┃HU, főoldal">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-name"><strong id="brand-title">MCSERVER NETWORK┃HU</strong><small>Magyar Minecraft-közösségek</small></span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">
+        <span class="menu-toggle-label"><span class="l-closed">Menü</span><span class="l-open">Bezár</span></span>
+        <span class="menu-toggle-lines" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="menu" id="menu" aria-hidden="true">
+    <div class="menu-inner">
+      <nav class="menu-nav" aria-label="Főmenü">
+        <a class="menu-link" href="/" data-nav="home"><span class="menu-idx">01</span><span class="menu-label">Főoldal</span></a>
+        <a class="menu-link" href="/partnerek" data-nav="all"><span class="menu-idx">02</span><span class="menu-label">Szerverlista</span></a>
+        <a class="menu-link" href="/jatekmodok" data-nav="modes"><span class="menu-idx">03</span><span class="menu-label">Játékmódok</span></a>
+        <a class="menu-link" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span class="menu-idx">04</span><span class="menu-label">Discord <span aria-hidden="true">↗</span></span></a>
+      </nav>
+      <div class="menu-side">
+        <p>Magyar Minecraft-szerverek és közösségek egy helyen.</p>
+        <p class="menu-legal"><a href="/eula">Felhasználási feltételek</a><a href="/adatkezeles">Adatkezelés</a><a href="/sutik">Sütik</a><a href="/impresszum">Impresszum</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader-inner">
+      <svg class="loader-mark" viewBox="0 0 42 42"><circle class="lm-ring" cx="21" cy="21" r="18.5"/><path class="lm-glyph" d="M12 28V14l9 8 9-8v14M8 21h4m18 0h4"/></svg>
+      <div class="loader-meta"><span class="loader-name">MCSERVER NETWORK┃HU</span><span class="loader-count" id="loader-count">0</span></div>
+      <div class="loader-bar"><i id="loader-bar"></i></div>
+    </div>
+  </div>
+  <div class="curtain" id="curtain" aria-hidden="true"></div>
+
+  <main>
+    <div class="home-landing" id="home-landing" hidden>
+      <section class="hero">
+        <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+        <div class="hero-inner page-container">
+          <p class="hero-kicker">Partnerszerverek listája</p>
+          <h1 id="home-title" class="hero-title"><span class="ln"><span>Magyar Minecraft-szerverek</span></span><span class="ln"><span><em>egy helyen.</em></span></span></h1>
+          <div class="hero-foot">
+            <p class="hero-lead">Szűrj játékmód szerint, nézd meg a közösségek bemutatkozását, és csatlakozz a kiválasztott szerver Discord-meghívójával.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="/partnerek"><span>Szerverlista megnyitása</span></a>
+              <a class="btn btn-ghost" href="/jatekmodok"><span>Játékmódok</span></a>
+            </div>
+          </div>
+          <div class="hero-stats">
+            <div><strong id="home-total-partners">0</strong><span>partnerszerver</span></div>
+            <div><strong id="home-total-categories">8</strong><span>játékmód</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="statement page-container">
+        <p class="statement-text" data-words>A lista a szerverek saját Discord-hirdetéseiből készül. Ha új hirdetés érkezik, a szerver bekerül a listába, a leírása és a meghívója pedig egy helyen látszik.</p>
+      </section>
+
+      <section class="intro page-container" id="atlas-intro">
+        <div class="intro-grid">
+          <div class="intro-item" data-reveal><span class="intro-idx">01</span><h3>Játékmód szerint</h3><p>Minden szerver egy vagy több kategóriába tartozik, így gyorsan megtalálod a neked valót.</p></div>
+          <div class="intro-item" data-reveal><span class="intro-idx">02</span><h3>Saját bemutatkozás</h3><p>Az adatlapon a közösség által megadott leírás, címkék és a Discord-tagok száma látszik.</p></div>
+          <div class="intro-item" data-reveal><span class="intro-idx">03</span><h3>Közvetlen csatlakozás</h3><p>A meghívó a Discord-szerverre visz. A regisztráció ott történik.</p></div>
+        </div>
+      </section>
+
+      <section class="cats" id="home-mode-section" aria-labelledby="modes-title">
+        <div class="cats-head page-container">
+          <p class="section-idx">02 / Játékmódok</p>
+          <h2 id="modes-title" class="display-l"><span class="ln"><span>Válassz játékmódot</span></span></h2>
+        </div>
+        <div class="cats-rail" id="home-mode-grid" aria-label="Játékmódok">
+          <a class="mode-card world-card" data-cat="kitpvp" href="/kitpvp"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"/><path d="M3 17l4 4M21 17l-4 4"/></svg></span><span class="world-num">01</span></span><span class="world-name-wrap"><strong class="world-name">KitPvP</strong><span class="world-desc">Kit-alapú párbajok és gyors harc</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="kingdoms" href="/kingdoms"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/></svg></span><span class="world-num">02</span></span><span class="world-name-wrap"><strong class="world-name">Kingdoms</strong><span class="world-desc">Királyságok, szövetségek és területek</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="smp" href="/smp"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 12c-4.4 0-6.5-2.6-6.5-6.5 4.4 0 6.5 2.4 6.5 6.5z"/><path d="M12 14.5c4 0 6-2.8 6-6.5-4 0-6 2.5-6 6.5z"/></svg></span><span class="world-num">03</span></span><span class="world-name-wrap"><strong class="world-name">SMP</strong><span class="world-desc">Túlélés és közös építkezés</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="minigames" href="/minigames"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7.5" width="19" height="10" rx="5"/><path d="M7.5 12.5h3M9 11v3"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="17.5" cy="13.5" r=".6"/></svg></span><span class="world-num">04</span></span><span class="world-name-wrap"><strong class="world-name">Minigames</strong><span class="world-desc">Rövid, többféle minijáték</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="oneblock" href="/oneblock"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span><span class="world-num">05</span></span><span class="world-name-wrap"><strong class="world-name">OneBlock</strong><span class="world-desc">Fejlődés egyetlen blokkból</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="skypvp" href="/skypvp"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 18.5a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.6-1.2A4 4 0 0 1 17.5 18.5z"/></svg></span><span class="world-num">06</span></span><span class="world-name-wrap"><strong class="world-name">SkyPvP</strong><span class="world-desc">Harc az égi szigeteken</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="duels" href="/duels"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span><span class="world-num">07</span></span><span class="world-name-wrap"><strong class="world-name">Duels</strong><span class="world-desc">Egy az egy elleni versenyek</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+          <a class="mode-card world-card" data-cat="other" href="/egyeb"><span class="world-top"><span class="world-icon"><svg class="world-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8v8M8 12h8"/></svg></span><span class="world-num">08</span></span><span class="world-name-wrap"><strong class="world-name">Egyéb</strong><span class="world-desc">Más játékmódok és egyedi közösségek</span></span><span class="world-foot"><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></span></a>
+        </div>
+      </section>
+
+      <section class="discovery page-container" aria-labelledby="discovery-title">
+        <div class="section-head section-head-row" data-reveal>
+          <div><p class="section-idx">03 / Legutóbb hozzáadva</p><h2 id="discovery-title" class="display-m">Új szerverek</h2></div>
+          <a href="/partnerek" class="link-arrow">Teljes lista <span>↗</span></a>
+        </div>
+        <div class="spotlight-grid" id="home-spotlight-grid" aria-live="polite"><div class="spotlight-placeholder">Betöltés…</div></div>
+      </section>
+
+      <section class="join page-container">
+        <div class="join-box" data-reveal>
+          <div>
+            <p class="section-idx">04 / Kapcsolat</p>
+            <h2 class="display-m">Szeretnéd feltüntetni a szervered?</h2>
+            <p>Mutasd be a közösségedet, és vedd fel velünk a kapcsolatot Discordon.</p>
+          </div>
+          <a class="btn btn-primary" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span>Kapcsolat a Discordon ↗</span></a>
+        </div>
+      </section>
+    </div>
+
+    <section class="category-cover" id="hero-section" hidden data-theme="kitpvp" aria-labelledby="hero-title">
+      <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+      <div class="category-inner page-container">
+        <p class="category-kicker"><span id="visual-label-text">JÁTÉKMÓD</span><span id="hero-kicker">MCSERVER NETWORK┃HU</span></p>
+        <h1 id="hero-title" class="category-title">KitPvP <em>szerverek.</em></h1>
+        <p id="hero-description" class="category-lead">Szerverek a kategóriában, bemutatkozásokkal és Discord-meghívókkal.</p>
+        <div class="category-actions"><a class="btn btn-primary" href="#servers" id="hero-primary-action"><span>Szerverek megnézése</span></a><a href="/partnerek" class="btn btn-ghost"><span>Teljes szerverlista</span></a></div>
+      </div>
+      <span id="hero-page-code" hidden>MC / 001</span><span id="hero-bottom-code" hidden>MC / 001</span>
+    </section>
+
+    <section class="metrics-strip page-container" hidden aria-label="Hálózati adatok">
+      <div><strong id="metric-total">0</strong><span>partnerszerver</span></div>
+      <div><strong id="metric-categories">8</strong><span>játékmód</span></div>
+      <p>A lista automatikusan frissül.</p>
+    </section>
+
+    <section class="mode-explorer page-container" hidden aria-label="Játékmód navigáció">
+      <p class="section-idx">Más játékmód</p>
+      <div class="mode-ribbon" id="mode-grid">
+        <a data-cat="kitpvp" class="mode-card ribbon-link" href="/kitpvp"><strong>KitPvP</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="kingdoms" class="mode-card ribbon-link" href="/kingdoms"><strong>Kingdoms</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="smp" class="mode-card ribbon-link" href="/smp"><strong>SMP</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="minigames" class="mode-card ribbon-link" href="/minigames"><strong>Minigames</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="oneblock" class="mode-card ribbon-link" href="/oneblock"><strong>OneBlock</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="skypvp" class="mode-card ribbon-link" href="/skypvp"><strong>SkyPvP</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="duels" class="mode-card ribbon-link" href="/duels"><strong>Duels</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+        <a data-cat="other" class="mode-card ribbon-link" href="/egyeb"><strong>Egyéb</strong><span class="mode-count">…</span><span class="mode-arrow" aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="servers-section page-container" hidden id="servers">
+      <div class="section-head section-head-row" data-reveal>
+        <div>
+          <p class="section-idx" id="listing-kicker">Szerverlista</p>
+          <h2 id="listing-title" class="display-m">A magyar közösségek</h2>
+          <p id="listing-description" class="section-sub">Szerverek egy helyen, kereshetően és játékmód szerint rendezve.</p>
+        </div>
+      </div>
+      <div class="directory-tools">
+        <label class="search-field"><span class="sr-only">Szerverek keresése</span><input id="search-input" type="search" placeholder="Név, leírás vagy játékmód" autocomplete="off"></label>
+        <label class="sort-field"><span>Rendezés</span><select id="sort-select" aria-label="Szerverek rendezése"><option value="newest">Legújabb</option><option value="members">Discord-taglétszám</option><option value="name">Név szerint</option></select></label>
+        <button class="icon-button" id="refresh-button" type="button" aria-label="Partnerlista frissítése">Frissítés</button>
+      </div>
+      <div class="result-line"><span id="result-count">Partnerek betöltése…</span></div>
+      <div id="content-area" class="partner-content" aria-live="polite" aria-busy="false"><!--SERVER_RENDERED_PARTNERS--></div>
+      <div id="status-message" class="toast-message" role="status" hidden></div>
+    </section>
+
+    <section class="network-cta page-container" hidden>
+      <div><h2 class="display-m">Szeretnéd feltüntetni a szervered?</h2><p>Mutasd be a közösségedet, és vedd fel velünk a kapcsolatot Discordon.</p></div>
+      <a class="btn btn-primary" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span>Kapcsolat ↗</span></a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main page-container">
+      <div>
+        <strong id="footer-community-name">MCSERVER NETWORK┃HU</strong>
+        <p>Magyar Minecraft-szerverek és közösségek egy helyen.</p>
+      </div>
+      <nav class="footer-links" aria-label="Lábléc navigáció">
+        <a href="/partnerek">Szerverlista</a>
+        <a href="/jatekmodok">Játékmódok</a>
+        <a href="/eula">Felhasználási feltételek</a>
+        <a href="/adatkezeles">Adatkezelési tájékoztató</a>
+        <a href="/sutik">Sütik</a>
+        <a href="/impresszum">Impresszum</a>
+      </nav>
+    </div>
+    <div class="footer-bottom page-container"><span>© <span id="year-now"></span> MCSERVER NETWORK┃HU</span><a href="/admin" class="footer-admin">Admin</a></div>
+  </footer>
+
+</body>
+</html>
