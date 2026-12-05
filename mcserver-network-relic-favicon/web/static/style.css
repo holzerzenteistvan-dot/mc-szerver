@@ -670,3 +670,161 @@ html body.admin-body :where(.admin-stat-value, .admin-category-value, .admin-sta
 html body.admin-body .admin-stat-value { font-size: clamp(29px, 2.4vw, 36px); font-weight: 500; }
 html body.admin-body .admin-category-value { font-size: 10px; }
 html body.admin-body .admin-partner-cell small { font-size: 9px; }
+
+
+/* V17 – Minecraft overworld palette for admin and legal surfaces. */
+:root {
+  --ink: #f0e2d0;
+  --paper: #100b08;
+  --muted: #b7a18a;
+  --quiet: #8c7561;
+  --ink-soft: #d7c2aa;
+  --serif: var(--display);
+  --accent: #bd8755;
+  --accent-bright: #d3a475;
+  --success: #92a17d;
+  --danger: #d88b78;
+  --surface: #1d140f;
+  --surface-2: #26190f;
+  --line: rgba(209, 166, 119, .19);
+  --line-strong: rgba(209, 166, 119, .38);
+  --shadow-deep: 0 25px 80px rgba(0,0,0,.42);
+}
+.admin-body, .legal-body { --ease-out: var(--ease); }
+html:has(body.admin-body), html:has(body.legal-body) { background: #100b08; scrollbar-color: #60462f #100b08; }
+.admin-body { background: #100b08; color: #f0e2d0; }
+.admin-sidebar { background: #241811; border-color: rgba(209, 166, 119, .2); }
+.admin-brand { border-color: rgba(209, 166, 119, .2); }
+.admin-brand-icon, .admin-user-avatar, .admin-login-logo {
+  border: 2px solid rgba(209, 166, 119, .44);
+  border-radius: 0;
+  background: linear-gradient(135deg, #563720, #3a281b);
+  color: #f0e2d0;
+  box-shadow: inset 0 0 0 3px rgba(16, 11, 8, .28), 3px 3px 0 rgba(0,0,0,.2);
+}
+.admin-nav button { color: #b7a18a; }
+.admin-nav button:hover, .admin-nav button.is-active {
+  border-color: rgba(209, 166, 119, .35);
+  background: rgba(74, 47, 28, .25);
+  color: #f0e2d0;
+}
+.admin-nav button.is-active { box-shadow: inset 3px 0 #d29a64; }
+.admin-nav-icon, .admin-return { color: #d3a475; }
+.admin-topbar { border-color: rgba(209, 166, 119, .2); }
+.admin-button {
+  border: 2px solid rgba(209, 166, 119, .55);
+  border-radius: 0;
+  background: linear-gradient(180deg, #d6b38d, #d29a64);
+  color: #180e08;
+  box-shadow: 0 3px 0 rgba(0,0,0,.22);
+}
+.admin-button:hover { border-color: #e2c6a5; background: #d6b38d; transform: translateY(-1px); }
+.admin-button.neutral { background: #3a281b; border-color: rgba(209, 166, 119, .35); color: #d7c2aa; }
+.admin-button.danger { background: rgba(129,49,59,.24); color: #d88b78; border-color: rgba(216, 139, 120, .36); }
+.admin-stat-card, .admin-panel, .admin-category-card, .admin-issue, .admin-table-wrap {
+  border: 2px solid rgba(209, 166, 119, .25);
+  background: linear-gradient(145deg, #1d140f, #1d140f);
+  box-shadow: inset 0 0 0 3px rgba(16, 11, 8, .2);
+}
+.admin-stat-card::after { border-color: rgba(209, 166, 119, .12); border-radius: 0; transform: rotate(45deg); }
+.admin-category-track, .sync-progress-track { background: rgba(209, 166, 119, .16); }
+.admin-category-track span, .sync-progress-track span { background: linear-gradient(90deg, #80512f, #d29a64); }
+.admin-search, .admin-select, .admin-field input, .admin-field textarea, .admin-field select, .admin-inline-input {
+  border: 2px solid rgba(209, 166, 119, .33);
+  background: #100b08;
+  color: #f0e2d0;
+}
+.admin-search input { color: #f0e2d0; }
+.admin-search input::placeholder, .admin-field input::placeholder, .admin-field textarea::placeholder { color: #8c7561; }
+.admin-field input:focus, .admin-field textarea:focus, .admin-field select:focus, .admin-inline-input:focus { border-color: #d3a475; box-shadow: 0 0 0 3px rgba(209, 166, 119, .12); }
+.admin-table { background: #1d140f; }
+.admin-table th { background: #3a281b; color: #d7c2aa; }
+.admin-table td { color: #b7a18a; }
+.admin-table tr:hover td { background: rgba(118, 80, 50, .1); }
+.admin-category-check { background: rgba(36, 24, 17, .7); }
+.admin-category-check:has(input:checked) { border-color: rgba(209, 166, 119, .48); background: rgba(91, 56, 34, .2); color: #d6b38d; }
+.admin-toggle span { background: #3a281b; }
+.admin-toggle span::before { background: #e2c6a5; }
+.admin-toggle input:checked + span { background: #53613d; }
+.status-pill { background: rgba(118, 80, 50, .14); color: #d7c2aa; }
+.status-pill.is-running { border-color: rgba(146, 161, 125, .32); background: rgba(92, 110, 66, .18); color: #b5c393; }
+.status-pill.is-error { border-color: rgba(216, 139, 120, .3); background: rgba(161,79,80,.16); color: #d88b78; }
+.admin-login-screen { background: linear-gradient(rgba(16, 11, 8, .82), rgba(16, 11, 8, .94)), url("/static/assets/minecraft-overworld.webp") center/cover fixed; }
+.admin-login-card { border: 2px solid rgba(209, 166, 119, .34); border-radius: 0; background: rgba(36, 24, 17, .96); }
+.admin-login-card h1 { color: #f0e2d0; font-family: var(--display); }
+.admin-login-card > p { color: #b7a18a; }
+.admin-legal-links { background: #100b08; border-color: rgba(209, 166, 119, .2); }
+.admin-legal-links a { color: #a58d76; }
+.legal-body { background: #100b08; color: #f0e2d0; }
+.legal-body .site-header { background: rgba(16, 11, 8, .94); border-color: rgba(209, 166, 119, .2); }
+.legal-document { background: #1d140f; border: 2px solid rgba(209, 166, 119, .25); }
+.legal-title, .legal-section h2 { color: #f0e2d0; }
+.legal-lead, .legal-section p, .legal-section li { color: #b7a18a; }
+.legal-table th { background: #3a281b; color: #d7c2aa; }
+.legal-table td { color: #b7a18a; }
+.legal-alert { background: rgba(91, 56, 34, .2); border-color: rgba(209, 166, 119, .3); color: #f0e2d0; }
+.legal-alert strong, .legal-section a, .legal-back-link { color: #d3a475; }
+
+/* Scoped palettes override the older per-page espresso variables. */
+.admin-body, .legal-body {
+  --ink: #f0e2d0;
+  --paper: #100b08;
+  --muted: #b7a18a;
+  --quiet: #8c7561;
+  --ink-soft: #d7c2aa;
+  --serif: var(--display);
+  --accent: #bd8755;
+  --accent-bright: #d3a475;
+  --success: #92a17d;
+  --danger: #d88b78;
+  --surface: #1d140f;
+  --surface-2: #26190f;
+  --line: rgba(209, 166, 119, .19);
+  --line-strong: rgba(209, 166, 119, .38);
+}
+
+.admin-body, .legal-body { position: relative; isolation: isolate; }
+.admin-body::before, .legal-body::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(16, 11, 8, .9), rgba(16, 11, 8, .94)), url("/static/assets/minecraft-overworld.webp");
+  background-size: cover;
+  background-position: center;
+  opacity: .42;
+}
+.admin-stat-foot, .admin-panel-head p, .admin-category-name, .admin-activity-item,
+.admin-message, .admin-field label, .admin-setting-row small { color: #b7a18a; }
+.admin-user, .admin-breadcrumb, .admin-side-label, .admin-connection { color: #a58d76; }
+.admin-table th { font-size: 9px; }
+.admin-table td, .admin-button, .admin-nav button, .admin-setting-row strong { font-family: var(--sans); }
+
+
+/* Source-message cleanup status: explicit and readable in the admin monitor. */
+.source-cleanup-status {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(209, 166, 119, .23);
+  background: linear-gradient(110deg, rgba(91, 56, 34, .18), rgba(29, 20, 15, .55));
+  color: #b7a18a;
+  font-size: 12px;
+}
+.source-cleanup-status strong {
+  color: #d3a475;
+  font-family: var(--numeric, "Roboto Mono", monospace);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+}
+.source-cleanup-status strong[data-state="waiting"] { color: #b7a18a; }
+.source-cleanup-status strong[data-state="warning"] { color: #e2a35f; }
+@media (max-width: 640px) {
+  .source-cleanup-status { flex-direction: column; gap: 5px; }
+  .source-cleanup-status strong { text-align: left; }
+}

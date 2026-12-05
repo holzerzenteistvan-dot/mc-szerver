@@ -55,7 +55,7 @@ if [[ -z "$ON_HOSTED" ]] && command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :
   exit 1
 fi
 
-echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.05-v15-home-bot-web-bridge"
+echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.05-v21-quality-and-resilience"
 echo "Projektmappa: $(pwd)"
 echo "Render Start Command: bash run.sh"
 

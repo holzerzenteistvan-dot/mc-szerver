@@ -211,11 +211,13 @@ class PartnerCog(commands.Cog):
         )
         self.watch_resync_requests.start()
         self.retry_ai_queue.start()
+        self.reconcile_deleted_ads.start()
         self.weekly_refresh.start()
 
     async def cog_unload(self) -> None:
         self.watch_resync_requests.cancel()
         self.retry_ai_queue.cancel()
+        self.reconcile_deleted_ads.cancel()
         self.weekly_refresh.cancel()
         self.bot.tree.remove_command("partner", type=discord.AppCommandType.chat_input)
         await self.processor.close()
@@ -280,6 +282,21 @@ class PartnerCog(commands.Cog):
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         if payload.channel_id in settings.partner_channel_ids:
             await self.processor.delete_message(payload.message_id)
+
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
+        if payload.channel_id in settings.partner_channel_ids:
+            await self.processor.delete_messages(payload.message_ids)
+
+    @tasks.loop(hours=6)
+    async def reconcile_deleted_ads(self) -> None:
+        # Also catches posts deleted while this computer/bot was offline, when
+        # Discord could not deliver a live on_raw_message_delete gateway event.
+        await self.backfill.reconcile_deleted_sources()
+
+    @reconcile_deleted_ads.before_loop
+    async def before_reconcile_deleted_ads(self) -> None:
+        await self.bot.wait_until_ready()
 
     @tasks.loop(seconds=5)
     async def watch_resync_requests(self) -> None:

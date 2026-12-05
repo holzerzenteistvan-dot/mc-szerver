@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100b08">
-  <meta name="mcserver-build" content="20261205-v14-partners-home-readable-numbers">
-  <link rel="icon" href="/favicon.ico?v=20261205-v14-partners-home-readable-numbers" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v14-partners-home-readable-numbers">
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v14-partners-home-readable-numbers">
+  <meta name="mcserver-build" content="20261205-v21-quality-and-resilience">
+  <link rel="icon" href="/favicon.ico?v=20261205-v21-quality-and-resilience" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v21-quality-and-resilience">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v21-quality-and-resilience">
   <title>Admin konzol – MCSERVER NETWORK┃HU</title>
   <meta name="description" content="Minecraft Partnerhálózat adminisztrációs konzol.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261205-v14-partners-home-readable-numbers">
-  <link rel="stylesheet" href="/static/legal.css?v=20261205-v14-partners-home-readable-numbers">
-  <script src="/static/admin.js?v=20261205-v14-partners-home-readable-numbers" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=20261205-v21-quality-and-resilience">
+  <link rel="stylesheet" href="/static/legal.css?v=20261205-v21-quality-and-resilience">
+  <script src="/static/admin.js?v=20261205-v21-quality-and-resilience" defer></script>
 </head>
 <body class="admin-body">
   <section id="login-screen" class="admin-login-screen">
@@ -69,8 +69,8 @@
             <section class="admin-panel"><div class="admin-panel-head"><div><h2>Kategória szerinti eloszlás</h2><p>Partnerek száma az egyes játékmódokban.</p></div></div><div id="admin-category-bars" class="admin-category-bars"><div class="admin-empty">Statisztika betöltése…</div></div></section>
             <section class="admin-panel"><div class="admin-panel-head"><div><h2>Gyors műveletek</h2><p>A leggyakrabban használt adminisztrációs funkciók.</p></div></div><div class="admin-activity-list"><button class="admin-button" data-jump="partners" type="button">◈ Partnerek kezelése →</button><button class="admin-button neutral" data-jump="categories" type="button">▤ Kategóriák szerkesztése →</button><button class="admin-button neutral" data-jump="issues" type="button">⚑ Hibák áttekintése →</button><button class="admin-button neutral" id="quick-resync" type="button">↻ Teljes szinkron kérése</button></div><p id="dashboard-message" class="admin-message" role="status"></p></section>
           </div>
-          <section class="admin-panel sync-monitor"><div class="admin-panel-head"><div><h2>Discord szinkron állapota</h2><p>A háttérfeldolgozás élő állapota, a legutóbbi frissítés 3 másodpercenként.</p></div><span id="sync-status-pill" class="status-pill">ELLENŐRZÉS</span></div><strong id="sync-status-text" class="sync-status-text">Állapot lekérdezése…</strong><div class="sync-progress-track"><span id="sync-progress-fill"></span></div><p id="sync-status-details" class="admin-message" role="status">A bot állapotára várunk.</p></section>
-          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Rendszerállapot</h2><p>A weboldal és az adatkezelés gyors ellenőrzése.</p></div><span class="status-pill">MŰKÖDIK</span></div><div class="admin-activity-list"><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Web API</strong><span>Elérhető</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partneradatbázis</strong><span>SQLite</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partnerfrissítés</strong><span>Automatikus, 60 másodpercenként a weben</span></div></div></section>
+          <section class="admin-panel sync-monitor"><div class="admin-panel-head"><div><h2>Discord szinkron állapota</h2><p>A Discord-kapcsolat, az előzményfeldolgozás és a törölt hirdetések automatikus ellenőrzése.</p></div><span id="sync-status-pill" class="status-pill">ELLENŐRZÉS</span></div><strong id="sync-status-text" class="sync-status-text">Állapot lekérdezése…</strong><div class="sync-progress-track"><span id="sync-progress-fill"></span></div><p id="sync-status-details" class="admin-message" role="status">A bot állapotára várunk.</p><div class="source-cleanup-status"><span>Discord-hirdetések ellenőrzése</span><strong id="source-cleanup-status">Az első ellenőrzésre vár</strong></div></section>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Rendszerállapot</h2><p>A weboldal és az adatkezelés gyors ellenőrzése.</p></div><span class="status-pill">MŰKÖDIK</span></div><div class="admin-activity-list"><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Web API</strong><span>Elérhető</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partneradatbázis</strong><span>SQLite</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partneradatok szinkronja</strong><span id="bridge-system-status">A Discord-bot kapcsolatára vár</span></div></div></section>
         </section>
 
         <section class="admin-content-section" data-panel="partners">

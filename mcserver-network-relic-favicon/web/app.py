@@ -5,12 +5,14 @@ import json
 import logging
 import re
 from pathlib import Path
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from core import db
 from core.config import PROJECT_ROOT, settings
@@ -23,7 +25,14 @@ from web.legal_pages import build_legal_page
 configure_logging()
 logger = logging.getLogger(__name__)
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
-BUILD_VERSION = "2026.12.05-v15-home-bot-web-bridge"
+BUILD_VERSION = "2026.12.05-v21-quality-and-resilience"
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_database()
+    logger.info("A webkiszolgáló elindult", extra={"event": "web_started", "build": BUILD_VERSION})
+    yield
+
 
 app = FastAPI(
     title="MCSERVER NETWORK┃HU",
@@ -31,7 +40,9 @@ app = FastAPI(
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
+    lifespan=lifespan,
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(router, prefix="/api")
 app.include_router(admin_router)
@@ -48,15 +59,31 @@ def favicon() -> FileResponse:
 
 
 @app.middleware("http")
-async def disable_stale_browser_cache(request, call_next):
+async def response_policy(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path == "/" or request.url.path in {
+    path = request.url.path
+    is_api = path.startswith("/api/") or path == "/health"
+    is_page = path == "/" or path in {
         "/admin", "/partnerek", "/bemutatkozas", "/kitpvp", "/kingdoms", "/smp",
-        "/minigames", "/oneblock", "/skypvp", "/duels", "/egyeb", "/health",
-        "/eula", "/adatkezeles", "/sutik", "/impresszum", "/jatekmodok", "/404", "/robots.txt", "/sitemap.xml", "/favicon.ico",
-    } or request.url.path.startswith("/static/") or request.url.path.startswith("/api/"):
+        "/minigames", "/oneblock", "/skypvp", "/duels", "/egyeb",
+        "/eula", "/adatkezeles", "/sutik", "/impresszum", "/jatekmodok", "/404",
+        "/robots.txt", "/sitemap.xml", "/favicon.ico",
+    }
+    if is_api or is_page:
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
+    elif path.startswith("/static/"):
+        suffix = Path(path).suffix.lower()
+        if request.query_params.get("v") and suffix in {".css", ".js"}:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".woff", ".woff2"}:
+            response.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=3600"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
 
 
@@ -95,12 +122,6 @@ def _render_legal(key: str) -> HTMLResponse:
     for token, value in replacements.items():
         template = template.replace(token, value)
     return HTMLResponse(template)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
-    logger.info("A webkiszolgáló elindult", extra={"event": "web_started", "build": BUILD_VERSION})
 
 
 def _page_key(path: str) -> str:
@@ -269,8 +290,14 @@ def homepage() -> HTMLResponse:
 @app.get("/skypvp", include_in_schema=False)
 @app.get("/duels", include_in_schema=False)
 @app.get("/egyeb", include_in_schema=False)
+def category_page(request: Request) -> HTMLResponse:
+    """Render the selected game-mode category with its matching partner servers."""
+    return _render_index(request.url.path)
+
+
 @app.get("/jatekmodok", include_in_schema=False)
 def modes_page() -> HTMLResponse:
+    """Render the game-mode directory, not a category result page."""
     return HTMLResponse((STATIC_DIR / "jatekmodok.html").read_text(encoding="utf-8"))
 
 
@@ -344,4 +371,5 @@ def health() -> dict[str, Any]:
         "bot_transport_online": bridge["transport_online"],
         "discord_connected": bridge["discord_connected"],
         "bot_last_seen_at": bridge["last_seen_at"],
+        "bot_last_seen_seconds_ago": bridge.get("last_seen_seconds_ago"),
     }
