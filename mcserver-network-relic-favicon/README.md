@@ -11,7 +11,7 @@ Automatikus Minecraft Discord-partnerkatalógus. A bot a beállított Discord-cs
 - SQLite adatbázis: `data/partners.db`
 - HTML, CSS és vanilla JavaScript; nincs frontend buildlépés
 
-A webkiszolgáló és a Discord bot két külön folyamatban fut. Ez stabilabb: a bot újracsatlakozása vagy újraindítása nem állítja le a weboldalt, miközben mindkettő ugyanazt a WAL módú SQLite-adatbázist használja.
+A webkiszolgáló és a Discord bot külön folyamatban fut. Egygépes telepítésnél a `bash run.sh` mindkettőt elindítja és közös WAL módú SQLite-adatbázist használ. Külön gépes telepítésnél a V15 Render Bridge HTTPS-en szinkronizálja a helyi bot adatbázisának partner-pillanatképét a Render webszolgáltatásával, és kétirányú adminfeladat-sort biztosít; ehhez a 13. fejezet beállításait kell követni.
 
 ## 1. Discord alkalmazás és bot létrehozása
 
@@ -202,7 +202,7 @@ A parancsok használatához a felhasználónak rendelkeznie kell valamelyik `ADM
 
 A `/admin` oldalon az `ADMIN_PASSWORD` jelszóval jelentkezhetsz be. Innen módosíthatod a partner kategóriáját és láthatóságát, törölhetsz partnert, szerkesztheted a kategóriákat, áttekintheted a hibás feldolgozásokat és a lejárt meghívókat, illetve kérhetsz újraszinkronizálást.
 
-Az adminfelületen indított szinkronkérés adatbázis-beállításként kerül tárolásra. A bot legfeljebb 20 másodpercen belül észleli, majd elindítja az előzményfeldolgozást.
+Egygépes futtatásnál az adminfelületen indított szinkronkérést a bot a helyi adatbázis-beállításból veszi át. Külön gépes V15-telepítésnél a kérés hitelesített Render Bridge-feladatként kerül sorba, és a helyi bot a következő lekérdezéskor átveszi.
 
 ### Üzenetek feldolgozása
 
@@ -488,3 +488,65 @@ A V13 build azonosítója: `2026.12.05-v13-minecraft-font-and-discord-backoff`. 
 Ha továbbra is a régi, rövid újraindítási üzenet jelenik meg, akkor a Render még a V11 `run.sh` fájlt futtatja, tehát nem a V13 kiadásból deployol. A V13 teljes ZIP-et a GitHubhoz kapcsolt forrásprojektbe kell commitolni, majd a Render szolgáltatáson a legfrissebb commitot deployolni. A Render Start Command változatlanul `bash run.sh`.
 
 A V13 a Discord 429-es választ a `Retry-After` fejléc vagy a válasz `retry_after` mezője alapján kezeli. Ha ezek hiányoznak, legalább 5 percet vár, majd fokozatosan növeli a várakozást. A `run.sh` felügyelője is legalább 5 percet vár váratlan botkilépés után; hibás tokennél (78-as kilépési kód) nem próbálkozik újra automatikusan.
+
+
+## 13. Külön gépen futó Discord-bot és Render weboldal összekötése (V15)
+
+A V15-től a weboldal futhat a Renderen, a Discord-bot pedig egy külön otthoni Linux gépen. A két rész nem közös SQLite-fájlt használ: a bot hitelesített HTTPS-hídon keresztül küldi át az állapotot és a partner-pillanatképet a Render API-nak, a webes adminfeladatokat pedig ugyaninnen veszi át.
+
+### Render – webszolgáltatás
+
+A Render web service Start Command értéke marad:
+
+```bash
+bash run.sh
+```
+
+A Render Environment változói:
+
+```env
+RUN_DISCORD_BOT=false
+BOT_BRIDGE_TOKEN=<egy-hosszu-veletlen-titok>
+DATABASE_PATH=/var/data/partners.db
+```
+
+A `BOT_BRIDGE_TOKEN` legyen legalább 32 véletlen bájt hexadecimális formában. Linuxon létrehozható például:
+
+```bash
+openssl rand -hex 32
+```
+
+Ugyanazt a teljes értéket kell megadni a Renderen és a helyi bot `.env` fájljában. A titkot ne commitold GitHubra, ne tedd HTML/JavaScript fájlba, és ne küldd el nyilvános csatornára.
+
+### Helyi Linux gép – csak a Discord-bot
+
+A projekt legfrissebb verzióját használd, és a meglévő `.env` fájlodban tartsd meg a Discord- és Groq-beállításokat. Add hozzá:
+
+```env
+BOT_BRIDGE_URL=https://mcserver-h4dv.onrender.com
+BOT_BRIDGE_TOKEN=<ugyanaz-a-titok-mint-a-Render-en>
+BOT_BRIDGE_INTERVAL=15
+```
+
+A botot a weboldal nélkül indítsd:
+
+```bash
+chmod +x run-bot.sh
+./run-bot.sh
+```
+
+A `run-bot.sh` csak a Discord-botot indítja el. A gépnek és az internetkapcsolatnak működnie kell, különben a Render adminfelülete offline állapotot jelez. A bot a helyi adatbázisából 15 másodpercenként küld heartbeat-et, kategória- és partner-pillanatképet, továbbá átveszi a webes adminból érkező feladatokat.
+
+### Kétirányú működés
+
+- **Bot → Render:** Discord-kapcsolati állapot, felhasználó/szerver adatok, szinkronállapot, kategóriák, partnerek, AI-várólista és hibák.
+- **Render → bot:** teljes előzmény-újraszinkronizálás, meghívófrissítés, partneradat-módosítások és kategóriamódosítások.
+- Az adminfelület a bot valódi Discord-kapcsolatát és a legutóbbi heartbeat-et mutatja. A botgép HTTP-elérhetősége önmagában nem jelenti azt, hogy a Discord Gateway is csatlakozott.
+- A Renderen a partneradatokat tartalmazó SQLite-adatbázis a weboldal adatbázisa; a bot teljes partner-pillanatképe rendszeresen ebbe szinkronizálódik. A Render Disk maradjon csatlakoztatva a `/var/data` útvonalon.
+- A webes admin módosításai parancsként kerülnek a sorba. Ha a bot éppen offline, a feladat megvárja a következő kapcsolódást.
+
+### Ellenőrzés
+
+A Renderen nyisd meg a `/health` útvonalat. A `build` mezőben `2026.12.05-v15-home-bot-web-bridge` látható, amikor a V15 fut. A `bridge_enabled` értéke `true` kell legyen. Ha a helyi bot csatlakozott, a `bot_transport_online` és `discord_connected` is `true` lesz.
+
+A bot naplójában ezt keresd: `render_bridge_started`, majd `render_bridge_heartbeat`. Hitelesítési hiba esetén ellenőrizd a két `BOT_BRIDGE_TOKEN` érték pontos egyezését.

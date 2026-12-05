@@ -15,7 +15,8 @@
   --success: #92a17d;
   --danger: #d88b78;
   --display: "Pixelify Sans", "Courier New", monospace;
-  --sans: "Pixelify Sans", "Segoe UI", sans-serif;
+  --sans: "Inter", "Segoe UI", Arial, sans-serif;
+  --numeric: "Roboto Mono", "SFMono-Regular", Consolas, monospace;
   --content: min(1280px, calc(100vw - 64px));
   --header-h: 76px;
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -327,13 +328,30 @@ body.menu-open { overflow: hidden; }
 .loader { animation: loader-failsafe 0s linear 12s forwards; }
 
 
-/* V13: Minecraft-inspired Pixelify Sans. This last rule intentionally wins over old serif rules. */
-html body.site-body,
-html body.site-body :where(*) {
-  font-family: "Pixelify Sans", "Courier New", monospace !important;
+/* V14 typography: Minecraft-inspired Pixelify is reserved for display text.
+   Interface copy stays in a clean sans-serif; all figures use tabular Roboto Mono. */
+html body.site-body { font-family: var(--sans) !important; font-synthesis: none; }
+html body.site-body :where(button, input, select, textarea) { font-family: var(--sans) !important; }
+html body.site-body :where(h1, h2, .hero-title, .display-l, .display-m, .category-title,
+  .statement-text, .menu-link .menu-label, .world-name, .server-name, .mode-row-name) {
+  font-family: var(--display) !important;
   font-synthesis: none;
 }
-html body.site-body :is(h1, h2, h3, .hero-title, .display-l, .display-m, .category-title, .statement-text) {
-  font-family: "Pixelify Sans", "Courier New", monospace !important;
-  letter-spacing: -.015em;
+html body.site-body :where(.numeric, [data-numeric], .loader-count, .hero-stats strong,
+  .intro-idx, .menu-idx, .world-num, .mode-count, .metrics-strip strong,
+  .player-metrics strong, .mode-row-idx, .mode-row-count, .result-line,
+  .category-heading-emoji) {
+  font-family: var(--numeric) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  font-synthesis: none;
+  letter-spacing: 0;
+}
+html body.site-body :where(.loader-count, .hero-stats strong, .metrics-strip strong) {
+  font-weight: 500;
+  line-height: 1.12;
+}
+html body.site-body :where(.world-num, .menu-idx, .intro-idx, .mode-row-idx) {
+  font-weight: 500;
+  letter-spacing: .04em;
 }

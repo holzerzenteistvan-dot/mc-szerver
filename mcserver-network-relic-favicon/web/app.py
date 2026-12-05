@@ -16,14 +16,14 @@ from core import db
 from core.config import PROJECT_ROOT, settings
 from core.db import initialize_database
 from core.logging_config import configure_logging
-from web.api import admin_router, router
+from web.api import admin_router, bridge_router, router
 from bot.text_clean import clean_partner_summary
 from web.legal_pages import build_legal_page
 
 configure_logging()
 logger = logging.getLogger(__name__)
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
-BUILD_VERSION = "2026.12.05-v13-minecraft-font-and-discord-backoff"
+BUILD_VERSION = "2026.12.05-v15-home-bot-web-bridge"
 
 app = FastAPI(
     title="MCSERVER NETWORK┃HU",
@@ -35,6 +35,7 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(router, prefix="/api")
 app.include_router(admin_router)
+app.include_router(bridge_router)
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -50,7 +51,7 @@ def favicon() -> FileResponse:
 async def disable_stale_browser_cache(request, call_next):
     response = await call_next(request)
     if request.url.path == "/" or request.url.path in {
-        "/admin", "/partnerek", "/kitpvp", "/kingdoms", "/smp",
+        "/admin", "/partnerek", "/bemutatkozas", "/kitpvp", "/kingdoms", "/smp",
         "/minigames", "/oneblock", "/skypvp", "/duels", "/egyeb", "/health",
         "/eula", "/adatkezeles", "/sutik", "/impresszum", "/jatekmodok", "/404", "/robots.txt", "/sitemap.xml", "/favicon.ico",
     } or request.url.path.startswith("/static/") or request.url.path.startswith("/api/"):
@@ -103,9 +104,9 @@ def startup() -> None:
 
 
 def _page_key(path: str) -> str:
-    if path == "/":
+    if path == "/bemutatkozas":
         return "home"
-    if path == "/partnerek":
+    if path in {"/", "/partnerek"}:
         return "all"
     if path == "/egyeb":
         return "other"
@@ -273,6 +274,11 @@ def modes_page() -> HTMLResponse:
     return HTMLResponse((STATIC_DIR / "jatekmodok.html").read_text(encoding="utf-8"))
 
 
+@app.get("/bemutatkozas", include_in_schema=False)
+def about_page() -> HTMLResponse:
+    return _render_index("/bemutatkozas")
+
+
 @app.get("/partnerek", include_in_schema=False)
 def themed_page(request: Request) -> HTMLResponse:
     return _render_index(request.url.path)
@@ -319,7 +325,7 @@ def robots_txt() -> PlainTextResponse:
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap_xml(request: Request) -> Response:
     base = str(request.base_url).rstrip("/")
-    routes = ["/", "/partnerek", "/jatekmodok", "/kitpvp", "/kingdoms", "/smp", "/minigames", "/oneblock", "/skypvp", "/duels", "/egyeb", "/eula", "/adatkezeles", "/sutik", "/impresszum"]
+    routes = ["/", "/partnerek", "/bemutatkozas", "/jatekmodok", "/kitpvp", "/kingdoms", "/smp", "/minigames", "/oneblock", "/skypvp", "/duels", "/egyeb", "/eula", "/adatkezeles", "/sutik", "/impresszum"]
     urls = "".join(f"<url><loc>{html.escape(base + route)}</loc></url>" for route in routes)
     body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return Response(content=body, media_type="application/xml")
@@ -328,4 +334,14 @@ def sitemap_xml(request: Request) -> Response:
 @app.get("/health", include_in_schema=False)
 def health() -> dict[str, Any]:
     stats = db.get_stats()
-    return {"status": "ok", "build": BUILD_VERSION, "partners": stats["total"], "categories": len(stats["categories"])}
+    bridge = db.get_bridge_status()
+    return {
+        "status": "ok",
+        "build": BUILD_VERSION,
+        "partners": stats["total"],
+        "categories": len(stats["categories"]),
+        "bridge_enabled": bool(settings.bot_bridge_token),
+        "bot_transport_online": bridge["transport_online"],
+        "discord_connected": bridge["discord_connected"],
+        "bot_last_seen_at": bridge["last_seen_at"],
+    }

@@ -55,7 +55,7 @@
 
   /* ---------- Aktív menüpont ---------- */
   const here = location.pathname.replace(/\/$/, "") || "/";
-  const activeKey = here === "/" ? "home" : here === "/partnerek" ? "all" : here === "/jatekmodok" ? "modes" : null;
+  const activeKey = here === "/bemutatkozas" ? "home" : (here === "/" || here === "/partnerek") ? "all" : here === "/jatekmodok" ? "modes" : null;
   document.querySelectorAll("[data-nav]").forEach((link) => {
     link.classList.toggle("is-active", link.dataset.nav === activeKey);
     if (link.dataset.nav === activeKey) link.setAttribute("aria-current", "page");

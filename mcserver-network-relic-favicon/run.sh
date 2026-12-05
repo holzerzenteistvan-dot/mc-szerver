@@ -55,16 +55,27 @@ if [[ -z "$ON_HOSTED" ]] && command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :
   exit 1
 fi
 
-echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.05-v13-minecraft-font-and-discord-backoff"
+echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.05-v15-home-bot-web-bridge"
 echo "Projektmappa: $(pwd)"
 echo "Render Start Command: bash run.sh"
+
+# Renderen alapértelmezésben csak a web/API fut. A Discord-bot külön, a
+# felhasználó gépén indul a run-bot.sh fájllal, és HTTPS-en kommunikál a Renderrel.
+if [[ -n "$ON_HOSTED" ]]; then
+  RUN_DISCORD_BOT="${RUN_DISCORD_BOT:-false}"
+else
+  RUN_DISCORD_BOT="${RUN_DISCORD_BOT:-true}"
+fi
+
+if [[ "${RUN_DISCORD_BOT,,}" != "true" && "${RUN_DISCORD_BOT}" != "1" && "${RUN_DISCORD_BOT,,}" != "yes" ]]; then
+  echo "Web-only mód: a Discord-bot külön gépen fut. A Render-híd várja a helyi bot kapcsolódását."
+  exec "$PYTHON_BIN" -m uvicorn web.app:app --host "$WEB_HOST" --port "$WEB_PORT"
+fi
 
 "$PYTHON_BIN" -m uvicorn web.app:app --host "$WEB_HOST" --port "$WEB_PORT" &
 WEB_PID=$!
 
-# A weboldal külön folyamatban fut, ezért a bot belépési hibája nem állítja le.
-# A bot/main.py kezeli a Discord 429-et és kivárja a Retry-After értéket.
-# Váratlan folyamatkilépéskor itt is legalább 5 perces, fokozatos újrapróbálkozás történik.
+# Helyi egygépes futtatásnál továbbra is elindítható együtt a web és a bot.
 (
   restart_delay=300
   while true; do

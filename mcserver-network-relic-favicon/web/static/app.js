@@ -1,6 +1,6 @@
 (() => {
   window.__mcPartnerAppStarted = false;
-  const BUILD_VERSION = "20261205-atlas-01";
+  const BUILD_VERSION = "20261205-v14-partners-home-readable-numbers";
   const CATEGORY_ROUTES = {
     kitpvp: "/kitpvp",
     kingdoms: "/kingdoms",
@@ -74,7 +74,7 @@
   let bootstrap = {};
   try { bootstrap = bootstrapElement ? JSON.parse(bootstrapElement.textContent || "{}") : {}; } catch (error) { console.error("Szerveroldali kezdőadat hibás JSON:", error); }
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  const pathSlug = path === "/partnerek" ? "all" : path === "/" ? "home" : path === "/egyeb" ? "other" : path.slice(1);
+  const pathSlug = path === "/" || path === "/partnerek" ? "all" : path === "/bemutatkozas" ? "home" : path === "/egyeb" ? "other" : path.slice(1);
   const slug = document.body.dataset.page || bootstrap.page || pathSlug;
   const page = PAGE_THEMES[slug] || PAGE_THEMES.home;
   const CAT_COLORS = { kitpvp: "#c08b5e", kingdoms: "#b98257", smp: "#cb9b6b", minigames: "#a97950", oneblock: "#d0a779", skypvp: "#b18a67", duels: "#bd8055", other: "#9c704d" };

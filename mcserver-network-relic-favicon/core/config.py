@@ -27,6 +27,14 @@ def _parse_ids(value: str | None) -> tuple[int, ...]:
     return tuple(dict.fromkeys(result))
 
 
+def _safe_int(value: str | None, default: int, minimum: int, maximum: int) -> int:
+    try:
+        parsed = int(value or default)
+    except (TypeError, ValueError):
+        parsed = default
+    return max(minimum, min(parsed, maximum))
+
+
 def _parse_channel_category_map(value: str | None) -> dict[int, str]:
     result: dict[int, str] = {}
     if not value:
@@ -61,6 +69,9 @@ class Settings:
     database_path: Path
     categories_path: Path
     log_level: str
+    bot_bridge_url: str
+    bot_bridge_token: str
+    bot_bridge_interval: int
 
 
 def load_settings() -> Settings:
@@ -90,6 +101,9 @@ def load_settings() -> Settings:
         database_path=Path(os.getenv("DATABASE_PATH", "").strip() or PROJECT_ROOT / "data" / "partners.db"),
         categories_path=PROJECT_ROOT / "config" / "categories.json",
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        bot_bridge_url=os.getenv("BOT_BRIDGE_URL", "").strip().rstrip("/"),
+        bot_bridge_token=os.getenv("BOT_BRIDGE_TOKEN", "").strip(),
+        bot_bridge_interval=_safe_int(os.getenv("BOT_BRIDGE_INTERVAL"), 15, 10, 120),
     )
 
 

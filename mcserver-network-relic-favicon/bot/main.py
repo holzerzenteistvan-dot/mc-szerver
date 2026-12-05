@@ -12,14 +12,20 @@ from core import db
 from core.config import settings
 from core.db import initialize_database
 from core.logging_config import configure_logging
+from bot.bridge import RenderBridge
 
 configure_logging()
 logger = logging.getLogger(__name__)
 
 
 class PartnerBot(commands.Bot):
+    bridge: RenderBridge | None = None
+    bridge_task: asyncio.Task | None = None
+
     async def setup_hook(self) -> None:
         await self.load_extension("bot.cogs.partners")
+        self.bridge = RenderBridge(self)
+        self.bridge_task = asyncio.create_task(self.bridge.run(), name="render-web-bridge")
         try:
             if settings.guild_id:
                 guild = discord.Object(id=settings.guild_id)
@@ -54,6 +60,19 @@ class PartnerBot(commands.Bot):
 
     async def on_disconnect(self) -> None:
         logger.warning("A Discord-kapcsolat megszakadt; automatikus újracsatlakozás várható.")
+
+    async def close(self) -> None:
+        if self.bridge_task is not None:
+            self.bridge_task.cancel()
+            try:
+                await self.bridge_task
+            except asyncio.CancelledError:
+                pass
+            self.bridge_task = None
+        if self.bridge is not None:
+            await self.bridge.close()
+            self.bridge = None
+        await super().close()
 
 
 # A Discord az aktuális API-válaszban közli, hogy mikor szabad újrapróbálkozni.

@@ -133,6 +133,41 @@ def initialize_database() -> None:
                 finished_at TEXT NOT NULL DEFAULT ''
             );
             INSERT OR IGNORE INTO sync_state(id, status) VALUES (1, 'idle');
+
+            -- A gépen futó Discord-bot és a Renderen futó webalkalmazás közötti híd.
+            CREATE TABLE IF NOT EXISTS bot_bridge_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                instance_id TEXT NOT NULL DEFAULT '',
+                bot_user TEXT NOT NULL DEFAULT '',
+                bot_user_id TEXT NOT NULL DEFAULT '',
+                guild_name TEXT NOT NULL DEFAULT '',
+                guild_count INTEGER NOT NULL DEFAULT 0,
+                discord_connected INTEGER NOT NULL DEFAULT 0,
+                last_seen_at TEXT NOT NULL DEFAULT '',
+                last_snapshot_at TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT ''
+            );
+            INSERT OR IGNORE INTO bot_bridge_state(id) VALUES (1);
+
+            CREATE TABLE IF NOT EXISTS bridge_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                command TEXT NOT NULL,
+                payload TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL,
+                claimed_at TEXT NOT NULL DEFAULT '',
+                completed_at TEXT NOT NULL DEFAULT '',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                result TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_bridge_commands_pending
+                ON bridge_commands(completed_at, claimed_at, id);
+
+            CREATE TABLE IF NOT EXISTS bridge_partner_map (
+                source_partner_id TEXT PRIMARY KEY,
+                target_partner_id INTEGER NOT NULL REFERENCES partners(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_bridge_partner_map_target
+                ON bridge_partner_map(target_partner_id);
             """
         )
     _ensure_runtime_columns()
@@ -884,6 +919,13 @@ def _partner_row(row: sqlite3.Row, connection: sqlite3.Connection | None = None)
                WHERE pcl.partner_id = ? ORDER BY c.sort_order, c.name""",
             (item["id"],),
         ).fetchall()
+        manual_category_rows = connection.execute(
+            """SELECT DISTINCT c.key FROM partner_category_links pcl
+               JOIN categories c ON c.key = pcl.category_key
+               WHERE pcl.partner_id = ? AND pcl.source = 'manual'
+               ORDER BY c.sort_order, c.name""",
+            (item["id"],),
+        ).fetchall()
     else:
         with _connect() as own_connection:
             category_rows = own_connection.execute(
@@ -892,7 +934,15 @@ def _partner_row(row: sqlite3.Row, connection: sqlite3.Connection | None = None)
                    WHERE pcl.partner_id = ? ORDER BY c.sort_order, c.name""",
                 (item["id"],),
             ).fetchall()
+            manual_category_rows = own_connection.execute(
+                """SELECT DISTINCT c.key FROM partner_category_links pcl
+                   JOIN categories c ON c.key = pcl.category_key
+                   WHERE pcl.partner_id = ? AND pcl.source = 'manual'
+                   ORDER BY c.sort_order, c.name""",
+                (item["id"],),
+            ).fetchall()
     item["categories"] = [category_row["key"] for category_row in category_rows]
+    item["manual_categories"] = [category_row["key"] for category_row in manual_category_rows]
     if not item["categories"]:
         item["categories"] = [item.get("category") or "other"]
     if item.get("category") not in item["categories"]:
@@ -1230,14 +1280,408 @@ def get_sync_status() -> dict[str, Any]:
         ).fetchone()
     result["pending_messages"] = int(pending_row["amount"])
     result["pending_ai"] = int(ai_row["amount"])
-    result["bot_last_heartbeat"] = get_setting("bot_last_heartbeat", "")
-    result["bot_online"] = False
+    bridge = get_bridge_status()
+    result.update({
+        "bridge_enabled": bool(settings.bot_bridge_token),
+        "bridge_transport_online": bridge["transport_online"],
+        "bridge_discord_connected": bridge["discord_connected"],
+        "bridge_last_seen_at": bridge["last_seen_at"],
+        "bridge_bot_user": bridge["bot_user"],
+        "bridge_guild_name": bridge["guild_name"],
+        "bridge_pending_commands": get_pending_bridge_command_count(),
+    })
+    if settings.bot_bridge_token:
+        result["bot_last_heartbeat"] = bridge["last_seen_at"]
+        result["bot_online"] = bool(bridge["transport_online"] and bridge["discord_connected"])
+        try:
+            result["pending_ai"] = int(get_setting("bridge_pending_ai_count", str(result["pending_ai"])))
+            result["pending_messages"] = int(get_setting("bridge_pending_messages_count", str(result["pending_messages"])))
+        except (TypeError, ValueError):
+            pass
+    else:
+        result["bot_last_heartbeat"] = get_setting("bot_last_heartbeat", "")
+        result["bot_online"] = False
+        try:
+            heartbeat = datetime.fromisoformat(result["bot_last_heartbeat"])
+            result["bot_online"] = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds() <= 120
+        except (TypeError, ValueError):
+            pass
+    return result
+
+
+def get_bridge_status() -> dict[str, Any]:
+    with _connect() as connection:
+        row = connection.execute("SELECT * FROM bot_bridge_state WHERE id = 1").fetchone()
+    if not row:
+        return {
+            "transport_online": False, "discord_connected": False, "last_seen_at": "",
+            "bot_user": "", "guild_name": "", "instance_id": "", "guild_count": 0,
+        }
+    result = dict(row)
+    last_seen = str(result.get("last_seen_at") or "")
+    online = False
     try:
-        heartbeat = datetime.fromisoformat(result["bot_last_heartbeat"])
-        result["bot_online"] = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds() <= 120
+        heartbeat = datetime.fromisoformat(last_seen)
+        online = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds() <= 75
     except (TypeError, ValueError):
         pass
-    return result
+    return {
+        "transport_online": online,
+        "discord_connected": bool(result.get("discord_connected")),
+        "last_seen_at": last_seen,
+        "bot_user": str(result.get("bot_user") or ""),
+        "guild_name": str(result.get("guild_name") or ""),
+        "instance_id": str(result.get("instance_id") or ""),
+        "guild_count": int(result.get("guild_count") or 0),
+        "last_snapshot_at": str(result.get("last_snapshot_at") or ""),
+    }
+
+
+def record_bridge_heartbeat(bot_info: dict[str, Any], sync_info: dict[str, Any]) -> None:
+    now = utc_now()
+    allowed_sync = {
+        "status", "force_reprocess", "scanned", "processed", "created", "failed", "deferred",
+        "current_channel_id", "message", "requested_at", "started_at", "updated_at", "finished_at",
+    }
+    sync_values = {key: value for key, value in sync_info.items() if key in allowed_sync}
+    sync_values["updated_at"] = now
+    with _connect() as connection:
+        connection.execute(
+            """UPDATE bot_bridge_state SET instance_id = ?, bot_user = ?, bot_user_id = ?,
+               guild_name = ?, guild_count = ?, discord_connected = ?, last_seen_at = ?,
+               last_snapshot_at = ?, updated_at = ? WHERE id = 1""",
+            (
+                str(bot_info.get("instance_id") or "")[:120],
+                str(bot_info.get("user") or "")[:120],
+                str(bot_info.get("user_id") or "")[:32],
+                str(bot_info.get("guild_name") or "")[:120],
+                max(0, min(int(bot_info.get("guild_count") or 0), 10000)),
+                1 if bot_info.get("discord_connected") else 0,
+                now,
+                now,
+                now,
+            ),
+        )
+        connection.execute(
+            "INSERT INTO settings(key, value) VALUES ('bot_last_heartbeat', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (now,)
+        )
+        for source_key, setting_key in (("pending_ai", "bridge_pending_ai_count"), ("pending_messages", "bridge_pending_messages_count")):
+            if source_key in sync_info:
+                try:
+                    count_value = str(max(0, min(int(sync_info[source_key]), 1000000)))
+                except (TypeError, ValueError):
+                    count_value = "0"
+                connection.execute(
+                    "INSERT INTO settings(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (setting_key, count_value),
+                )
+        if sync_values:
+            assignments = ", ".join(f"{key} = ?" for key in sync_values)
+            connection.execute(
+                f"UPDATE sync_state SET {assignments} WHERE id = 1",
+                tuple(sync_values.values()),
+            )
+
+
+def _bridge_json_list(value: Any) -> list[Any]:
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            loaded = json.loads(value)
+            return loaded if isinstance(loaded, list) else []
+        except (TypeError, ValueError):
+            return []
+    return []
+
+
+def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[str, Any]]) -> dict[str, int]:
+    """Apply the bot's authoritative partner snapshot while preserving web-admin overrides."""
+    now = utc_now()
+    category_count = 0
+    partner_count = 0
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for item in categories[:100]:
+            key = str(item.get("key") or "").strip().lower()[:40]
+            name = str(item.get("name") or "").strip()[:80]
+            if not key or not name or not re.fullmatch(r"[a-z0-9_-]+", key):
+                continue
+            emoji = str(item.get("emoji") or "📁")[:16]
+            color = str(item.get("color") or "#8993a4")[:16]
+            try:
+                sort_order = int(item.get("sort_order") or 100)
+            except (TypeError, ValueError):
+                sort_order = 100
+            connection.execute(
+                """INSERT INTO categories(key, name, emoji, color, sort_order) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET name=excluded.name, emoji=excluded.emoji,
+                   color=excluded.color, sort_order=excluded.sort_order""",
+                (key, name, emoji, color, sort_order),
+            )
+            category_count += 1
+
+        valid_categories = {
+            str(row["key"]) for row in connection.execute("SELECT key FROM categories").fetchall()
+        }
+        columns = (
+            "name", "description", "category", "tags", "invite_code", "invite_url",
+            "discord_guild_id", "icon_url", "member_count", "online_count",
+            "source_message_id", "source_channel_id", "status", "manual_override",
+            "confidence", "created_at", "updated_at", "manual_fields", "link_status",
+        )
+        for item in partners[:5000]:
+            source_id = str(item.get("id") or "").strip()[:80]
+            name = str(item.get("name") or "Ismeretlen közösség").strip()[:100]
+            if not source_id or not name:
+                continue
+            raw_categories = item.get("categories")
+            if not isinstance(raw_categories, list):
+                raw_categories = [item.get("category") or "other"]
+            category_keys = list(dict.fromkeys(
+                str(key).strip().lower() for key in raw_categories
+                if str(key).strip().lower() in valid_categories
+            )) or ["other"]
+            primary = str(item.get("category") or category_keys[0]).strip().lower()
+            if primary not in valid_categories:
+                primary = category_keys[0]
+            tags = _bridge_json_list(item.get("tags"))[:30]
+            incoming_manual = set(str(v) for v in _bridge_json_list(item.get("manual_fields")))
+
+            mapped = connection.execute(
+                "SELECT target_partner_id FROM bridge_partner_map WHERE source_partner_id = ?",
+                (source_id,),
+            ).fetchone()
+            existing = None
+            if mapped:
+                existing = connection.execute("SELECT * FROM partners WHERE id = ?", (mapped["target_partner_id"],)).fetchone()
+            guild_id = str(item.get("discord_guild_id") or "").strip()
+            invite_code = str(item.get("invite_code") or "").strip()
+            if existing is None and guild_id:
+                existing = connection.execute(
+                    "SELECT * FROM partners WHERE discord_guild_id = ? LIMIT 1", (guild_id,)
+                ).fetchone()
+            if existing is None and invite_code:
+                existing = connection.execute(
+                    "SELECT * FROM partners WHERE invite_code = ? ORDER BY id LIMIT 1", (invite_code,)
+                ).fetchone()
+
+            incoming = {
+                "name": name,
+                "description": str(item.get("description") or "")[:4000],
+                "category": primary,
+                "tags": json.dumps(tags, ensure_ascii=False),
+                "invite_code": invite_code or None,
+                "invite_url": str(item.get("invite_url") or "")[:300] or None,
+                "discord_guild_id": guild_id or None,
+                "icon_url": str(item.get("icon_url") or "")[:500] or None,
+                "member_count": item.get("member_count"),
+                "online_count": item.get("online_count"),
+                "source_message_id": str(item.get("source_message_id") or "")[:80] or None,
+                "source_channel_id": str(item.get("source_channel_id") or "")[:80] or None,
+                "status": str(item.get("status") or "active") if str(item.get("status") or "active") in {"active", "hidden", "deleted", "expired_link"} else "active",
+                "manual_override": 1 if item.get("manual_override") else 0,
+                "confidence": float(item.get("confidence") or 0.0),
+                "created_at": str(item.get("created_at") or now),
+                "updated_at": str(item.get("updated_at") or now),
+                "manual_fields": json.dumps(sorted(incoming_manual), ensure_ascii=False),
+                "link_status": str(item.get("link_status") or "unknown")[:30],
+            }
+            for count_key in ("member_count", "online_count"):
+                try:
+                    incoming[count_key] = int(incoming[count_key]) if incoming[count_key] is not None else None
+                except (TypeError, ValueError):
+                    incoming[count_key] = None
+
+            if existing is None:
+                placeholders = ", ".join("?" for _ in columns)
+                column_sql = ", ".join(columns)
+                cursor = connection.execute(
+                    f"INSERT INTO partners({column_sql}) VALUES ({placeholders})",
+                    tuple(incoming[key] for key in columns),
+                )
+                target_id = int(cursor.lastrowid)
+                remote_manual_fields = set(incoming_manual)
+            else:
+                target_id = int(existing["id"])
+                remote_manual_fields = _load_manual_fields(existing["manual_fields"])
+                values_to_update: dict[str, Any] = {}
+                for key in columns:
+                    if key in {"manual_fields", "manual_override", "created_at"}:
+                        continue
+                    if key in remote_manual_fields:
+                        continue
+                    values_to_update[key] = incoming[key]
+                # Manual fields originating from the bot are also respected after syncing.
+                remote_manual_fields.update(incoming_manual)
+                values_to_update["manual_fields"] = json.dumps(sorted(remote_manual_fields), ensure_ascii=False)
+                values_to_update["manual_override"] = 1 if remote_manual_fields else 0
+                values_to_update["updated_at"] = now
+                assignments = ", ".join(f"{key} = ?" for key in values_to_update)
+                connection.execute(
+                    f"UPDATE partners SET {assignments} WHERE id = ?",
+                    (*values_to_update.values(), target_id),
+                )
+
+            connection.execute(
+                """INSERT INTO bridge_partner_map(source_partner_id, target_partner_id) VALUES (?, ?)
+                   ON CONFLICT(source_partner_id) DO UPDATE SET target_partner_id=excluded.target_partner_id""",
+                (source_id, target_id),
+            )
+            # Replace machine-generated links; keep any explicit web-admin choices.
+            connection.execute(
+                "DELETE FROM partner_category_links WHERE partner_id = ? AND source != 'manual'",
+                (target_id,),
+            )
+            for category_key in category_keys:
+                connection.execute(
+                    """INSERT OR IGNORE INTO partner_category_links(
+                        partner_id, category_key, source_message_id, source
+                    ) VALUES (?, ?, ?, 'bridge')""",
+                    (target_id, category_key, f"bridge:{source_id}:{category_key}"),
+                )
+            if {"category", "categories"} & incoming_manual:
+                manual_categories = list(dict.fromkeys(
+                    str(key).strip().lower() for key in _bridge_json_list(item.get("manual_categories"))
+                    if str(key).strip().lower() in valid_categories
+                ))
+                connection.execute(
+                    "DELETE FROM partner_category_links WHERE partner_id = ? AND source = 'manual'",
+                    (target_id,),
+                )
+                for category_key in manual_categories:
+                    connection.execute(
+                        """INSERT OR IGNORE INTO partner_category_links(
+                            partner_id, category_key, source_message_id, source
+                        ) VALUES (?, ?, '', 'manual')""",
+                        (target_id, category_key),
+                    )
+            partner_count += 1
+
+        connection.execute(
+            "UPDATE bot_bridge_state SET last_snapshot_at = ?, updated_at = ? WHERE id = 1",
+            (now, now),
+        )
+    return {"categories": category_count, "partners": partner_count}
+
+
+def enqueue_bridge_command(command: str, payload: dict[str, Any] | None = None) -> int:
+    allowed = {"resync", "refresh_invites", "partner_update", "category_create", "category_update", "category_delete"}
+    if command not in allowed:
+        raise ValueError("Ismeretlen bridge-parancs.")
+    with _connect() as connection:
+        cursor = connection.execute(
+            "INSERT INTO bridge_commands(command, payload, created_at) VALUES (?, ?, ?)",
+            (command, json.dumps(payload or {}, ensure_ascii=False), utc_now()),
+        )
+        return int(cursor.lastrowid)
+
+
+def claim_bridge_commands(limit: int = 20) -> list[dict[str, Any]]:
+    now = utc_now()
+    lease_before = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        rows = connection.execute(
+            """SELECT * FROM bridge_commands WHERE completed_at = ''
+               AND (claimed_at = '' OR claimed_at < ?) ORDER BY id LIMIT ?""",
+            (lease_before, max(1, min(int(limit), 50))),
+        ).fetchall()
+        claimed: list[dict[str, Any]] = []
+        for row in rows:
+            connection.execute(
+                "UPDATE bridge_commands SET claimed_at = ?, attempts = attempts + 1 WHERE id = ?",
+                (now, row["id"]),
+            )
+            try:
+                payload = json.loads(row["payload"] or "{}")
+            except (TypeError, ValueError):
+                payload = {}
+            claimed.append({
+                "id": int(row["id"]), "command": str(row["command"]),
+                "payload": payload, "attempts": int(row["attempts"] or 0) + 1,
+                "created_at": str(row["created_at"]),
+            })
+        return claimed
+
+
+def complete_bridge_command(command_id: int, result: dict[str, Any] | None = None) -> None:
+    with _connect() as connection:
+        connection.execute(
+            "UPDATE bridge_commands SET completed_at = ?, result = ? WHERE id = ?",
+            (utc_now(), json.dumps(result or {"ok": True}, ensure_ascii=False), int(command_id)),
+        )
+
+
+def release_bridge_command(command_id: int, error: str) -> None:
+    with _connect() as connection:
+        connection.execute(
+            "UPDATE bridge_commands SET claimed_at = '', result = ? WHERE id = ? AND completed_at = ''",
+            (json.dumps({"ok": False, "error": str(error)[:500]}, ensure_ascii=False), int(command_id)),
+        )
+
+
+def get_pending_bridge_command_count() -> int:
+    with _connect() as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) AS amount FROM bridge_commands WHERE completed_at = ''"
+        ).fetchone()
+    return int(row["amount"])
+
+
+def find_local_bridge_partner_id(
+    source_partner_id: str | None = None,
+    discord_guild_id: str | None = None,
+    invite_code: str | None = None,
+) -> int | None:
+    with _connect() as connection:
+        if source_partner_id and str(source_partner_id).isdigit():
+            row = connection.execute("SELECT id FROM partners WHERE id = ?", (int(source_partner_id),)).fetchone()
+            if row:
+                return int(row["id"])
+        if discord_guild_id:
+            row = connection.execute(
+                "SELECT id FROM partners WHERE discord_guild_id = ? LIMIT 1", (str(discord_guild_id),)
+            ).fetchone()
+            if row:
+                return int(row["id"])
+        if invite_code:
+            row = connection.execute(
+                "SELECT id FROM partners WHERE invite_code = ? ORDER BY id LIMIT 1", (str(invite_code),)
+            ).fetchone()
+            if row:
+                return int(row["id"])
+    return None
+
+
+def get_bridge_source_partner(target_partner_id: int) -> dict[str, Any] | None:
+    with _connect() as connection:
+        row = connection.execute(
+            """SELECT m.source_partner_id, p.discord_guild_id, p.invite_code, p.name
+               FROM partners p LEFT JOIN bridge_partner_map m ON p.id = m.target_partner_id
+               WHERE p.id = ? ORDER BY m.source_partner_id LIMIT 1""",
+            (int(target_partner_id),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_bridge_issue_snapshot() -> dict[str, list[dict[str, Any]]]:
+    pending_raw = get_setting("bridge_pending_ai_json", "[]")
+    failed_raw = get_setting("bridge_failed_json", "[]")
+    try:
+        pending = json.loads(pending_raw)
+    except (TypeError, ValueError):
+        pending = []
+    try:
+        failed = json.loads(failed_raw)
+    except (TypeError, ValueError):
+        failed = []
+    return {
+        "pending_ai": pending if isinstance(pending, list) else [],
+        "failed": failed if isinstance(failed, list) else [],
+    }
 
 
 def get_partner_name_matches(query: str, limit: int = 25) -> list[dict[str, Any]]:

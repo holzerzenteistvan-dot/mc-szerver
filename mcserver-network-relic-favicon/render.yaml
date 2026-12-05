@@ -1,6 +1,5 @@
-# Render Blueprint: egy webszolgáltatás, amely a weboldalt és a Discord-botot is futtatja.
-# A bot és a web ugyanazt az SQLite-fájlt használja, ezért ugyanabban a szolgáltatásban kell futniuk.
-# A tartós lemez (disk) fizetős csomagot igényel; enélkül a partneradatok újratelepítéskor elvesznek.
+# Render web service. A Discord-bot külön, a felhasználó gépén fut;
+# a BOT_BRIDGE_TOKEN hitelesíti a kétirányú HTTPS-kapcsolatot.
 services:
   - type: web
     name: mcserver-network
@@ -12,22 +11,12 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.9"
+      - key: RUN_DISCORD_BOT
+        value: "false"
       - key: DATABASE_PATH
         value: /var/data/partners.db
-      - key: DISCORD_TOKEN
+      - key: BOT_BRIDGE_TOKEN
         sync: false
-      - key: GUILD_ID
-        sync: false
-      - key: PARTNER_CHANNEL_IDS
-        sync: false
-      - key: PARTNER_CHANNEL_CATEGORY_MAP
-        sync: false
-      - key: ADMIN_ROLE_IDS
-        sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: GROQ_MODEL
-        value: openai/gpt-oss-20b
       - key: ADMIN_PASSWORD
         sync: false
       - key: LOG_LEVEL

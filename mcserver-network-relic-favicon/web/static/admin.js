@@ -345,12 +345,26 @@
     const pendingAi = Number(sync.pending_ai || sync.deferred || 0);
     fill.style.width = status === "running" ? "100%" : (["completed", "completed_with_errors", "completed_with_pending_ai"].includes(status) ? "100%" : "0%");
     fill.classList.toggle("is-running", status === "running");
-    const botState = sync.bot_online
-      ? "Discord bot: online"
-      : sync.bot_last_heartbeat
-        ? "Discord bot: offline vagy nem elérhető"
-        : "Discord bot: még nem jelentkezett be";
-    details.textContent = `${botState} · ${scanned} üzenet átvizsgálva · ${processed} feldolgozva · ${created} új partner · ${failed} hiba · ${pendingAi} AI-újrapróbálásra vár${sync.current_channel_id ? ` · Csatorna: ${sync.current_channel_id}` : ""}${sync.message ? ` — ${sync.message}` : ""}`;
+    let botState;
+    if (sync.bridge_enabled) {
+      if (!sync.bridge_transport_online) {
+        botState = sync.bridge_last_seen_at
+          ? "Botgép: offline · az utolsó életjel lejárt"
+          : "Botgép: még nem kapcsolódott a webhez";
+      } else if (sync.bridge_discord_connected) {
+        botState = `Discord bot: ONLINE${sync.bridge_bot_user ? ` (${sync.bridge_bot_user})` : ""}`;
+      } else {
+        botState = "Botgép: online · Discord-kapcsolat megszakadt / kapcsolódik";
+      }
+    } else {
+      botState = sync.bot_online
+        ? "Discord bot: online"
+        : sync.bot_last_heartbeat
+          ? "Discord bot: offline vagy nem elérhető"
+          : "Discord bot: még nem jelentkezett be";
+    }
+    const bridgeQueue = sync.bridge_pending_commands ? ` · ${sync.bridge_pending_commands} webes feladat vár a botra` : "";
+    details.textContent = `${botState} · ${scanned} üzenet átvizsgálva · ${processed} feldolgozva · ${created} új partner · ${failed} hiba · ${pendingAi} AI-újrapróbálásra vár${sync.current_channel_id ? ` · Csatorna: ${sync.current_channel_id}` : ""}${bridgeQueue}${sync.message ? ` — ${sync.message}` : ""}`;
   }
 
   async function loadSyncStatus() {

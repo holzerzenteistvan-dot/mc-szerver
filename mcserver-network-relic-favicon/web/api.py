@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import sqlite3
 from typing import Any, Literal
@@ -30,6 +31,93 @@ from bot.text_clean import clean_partner_summary
 logger = logging.getLogger(__name__)
 router = APIRouter()
 admin_router = APIRouter(prefix="/api/admin", tags=["admin"])
+bridge_router = APIRouter(prefix="/api/bridge", tags=["bot-bridge"])
+
+
+def _require_bridge(request: Request) -> None:
+    expected = settings.bot_bridge_token
+    supplied = request.headers.get("X-Bridge-Token", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="A bot–web híd nincs konfigurálva.")
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Érvénytelen bridge-hitelesítés.")
+
+
+def _queue_partner_update(partner_id: int, values: dict[str, Any]) -> None:
+    if not settings.bot_bridge_token:
+        return
+    source = db.get_bridge_source_partner(partner_id)
+    if not source:
+        return
+    db.enqueue_bridge_command("partner_update", {
+        "source_partner_id": source["source_partner_id"],
+        "discord_guild_id": source.get("discord_guild_id"),
+        "invite_code": source.get("invite_code"),
+        "name": source.get("name"),
+        "values": values,
+    })
+
+
+@bridge_router.post("/heartbeat")
+async def bridge_heartbeat(request: Request) -> dict[str, Any]:
+    _require_bridge(request)
+    raw_body = await request.body()
+    if len(raw_body) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="A bot állapotjelentése túl nagy.")
+    try:
+        payload = json.loads(raw_body or b"{}")
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Hibás JSON állapotjelentés.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Az állapotjelentés formátuma hibás.")
+    bot_info = payload.get("bot") if isinstance(payload.get("bot"), dict) else {}
+    sync_info = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    snapshot = payload.get("snapshot") if isinstance(payload.get("snapshot"), dict) else {}
+    categories = snapshot.get("categories", [])
+    partners = snapshot.get("partners", [])
+    if not isinstance(categories, list) or not isinstance(partners, list):
+        raise HTTPException(status_code=400, detail="A partner-pillanatkép formátuma hibás.")
+    if len(categories) > 100 or len(partners) > 5000:
+        raise HTTPException(status_code=413, detail="A partner-pillanatkép túllépi a megengedett méretet.")
+
+    try:
+        counts = db.apply_bridge_snapshot(categories, partners)
+        db.record_bridge_heartbeat(bot_info, sync_info)
+        pending_ai = payload.get("pending_ai", [])
+        failed = payload.get("failed", [])
+        db.set_setting("bridge_pending_ai_json", json.dumps(pending_ai[:100] if isinstance(pending_ai, list) else [], ensure_ascii=False))
+        db.set_setting("bridge_failed_json", json.dumps(failed[:100] if isinstance(failed, list) else [], ensure_ascii=False))
+    except Exception as exc:
+        logger.exception("A helyi Discord-bot pillanatképének mentése sikertelen.", extra={"event": "bridge_snapshot_failed"})
+        raise HTTPException(status_code=500, detail="A botadatok szinkronizálása nem sikerült.") from exc
+
+    logger.info(
+        "A helyi Discord-bot állapota és partneradatai szinkronizálva.",
+        extra={"event": "bridge_heartbeat", "partners": counts["partners"], "categories": counts["categories"], "discord_connected": bool(bot_info.get("discord_connected"))},
+    )
+    return {"ok": True, "received": counts, "pending_commands": db.get_pending_bridge_command_count()}
+
+
+@bridge_router.get("/commands")
+def bridge_commands(request: Request, limit: int = Query(default=20, ge=1, le=50)) -> dict[str, Any]:
+    _require_bridge(request)
+    return {"commands": db.claim_bridge_commands(limit)}
+
+
+@bridge_router.post("/commands/{command_id}/ack")
+async def bridge_command_ack(command_id: int, request: Request) -> dict[str, bool]:
+    _require_bridge(request)
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    if payload.get("ok", True):
+        db.complete_bridge_command(command_id, payload)
+    else:
+        db.release_bridge_command(command_id, str(payload.get("error") or "A bot nem tudta végrehajtani a feladatot."))
+    return {"ok": True}
 
 
 def _public_partner(row: dict[str, Any]) -> dict[str, Any]:
@@ -80,7 +168,7 @@ def get_site_config() -> dict[str, str]:
     return {
         "community_name": "MCSERVER NETWORK┃HU",
         "community_description": "Magyar Minecraft-szerverek, partnerkedés és közösségi lehetőségek egy helyen.",
-        "build": "2026.12.05-atelier-01",
+        "build": "2026.12.05-v15-home-bot-web-bridge",
     }
 
 
@@ -133,6 +221,7 @@ def edit_partner(partner_id: int, payload: PartnerUpdate) -> dict[str, Any]:
     updated = db.update_partner(partner_id, values)
     if not updated:
         raise HTTPException(status_code=404, detail="A partner nem található.")
+    _queue_partner_update(partner_id, values)
     return updated
 
 
@@ -141,6 +230,7 @@ def delete_partner(partner_id: int) -> dict[str, bool]:
     updated = db.update_partner(partner_id, {"status": "deleted"})
     if not updated:
         raise HTTPException(status_code=404, detail="A partner nem található.")
+    _queue_partner_update(partner_id, {"status": "deleted"})
     return {"ok": True}
 
 
@@ -150,6 +240,8 @@ def add_category(payload: CategoryCreate) -> dict[str, Any]:
         db.create_category(payload.model_dump())
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="Már létezik ilyen kategóriakulcs.")
+    if settings.bot_bridge_token:
+        db.enqueue_bridge_command("category_create", payload.model_dump())
     return {"ok": True, **payload.model_dump()}
 
 
@@ -158,6 +250,8 @@ def edit_category(key: str, payload: CategoryUpdate) -> dict[str, bool]:
     updated = db.update_category(key, payload.model_dump(exclude_none=True))
     if not updated:
         raise HTTPException(status_code=404, detail="A kategória nem található.")
+    if settings.bot_bridge_token:
+        db.enqueue_bridge_command("category_update", {"key": key, "values": payload.model_dump(exclude_none=True)})
     return {"ok": True}
 
 
@@ -166,14 +260,18 @@ def remove_category(key: str) -> dict[str, bool]:
     deleted = db.delete_category(key)
     if not deleted:
         raise HTTPException(status_code=409, detail="A kategória nem található, vagy még partnerek tartoznak hozzá.")
+    if settings.bot_bridge_token:
+        db.enqueue_bridge_command("category_delete", {"key": key})
     return {"ok": True}
 
 
 @admin_router.get("/failed", dependencies=[Depends(require_admin)])
 def failed_messages() -> dict[str, list[dict[str, Any]]]:
+    bridge = db.get_bridge_status()
+    issues = db.get_bridge_issue_snapshot() if settings.bot_bridge_token and bridge["transport_online"] else None
     return {
-        "failed": db.get_failed_messages(),
-        "pending_ai": db.get_pending_ai_details(),
+        "failed": issues["failed"] if issues is not None else db.get_failed_messages(),
+        "pending_ai": issues["pending_ai"] if issues is not None else db.get_pending_ai_details(),
         "expired": [row for row in db.list_partners(include_all=True) if row["link_status"] == "expired" and row["status"] != "deleted"],
     }
 
@@ -195,7 +293,15 @@ def update_settings(payload: SettingsUpdate) -> dict[str, bool]:
 
 
 @admin_router.post("/resync", dependencies=[Depends(require_admin)])
-def request_resync() -> dict[str, str]:
-    requested_at = db.request_resync()
-    logger.info("Adminfelületről szinkronkérés érkezett", extra={"event": "admin_resync_requested"})
-    return {"requested_at": requested_at}
+def request_resync() -> dict[str, Any]:
+    requested_at = db.utc_now()
+    if settings.bot_bridge_token:
+        command_id = db.enqueue_bridge_command("resync", {"requested_at": requested_at})
+        db.update_sync_status(status="queued", force_reprocess=True, requested_at=requested_at, message="A kérés a helyi Discord-bot feladatlistájára került.")
+        queued = True
+    else:
+        db.request_resync()
+        command_id = None
+        queued = False
+    logger.info("Adminfelületről szinkronkérés érkezett", extra={"event": "admin_resync_requested", "bridge_queued": queued})
+    return {"requested_at": requested_at, "queued": queued, "command_id": command_id}

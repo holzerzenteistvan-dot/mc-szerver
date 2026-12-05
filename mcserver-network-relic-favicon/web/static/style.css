@@ -15,8 +15,9 @@
   --copper: #d29a64;
   --glow: rgba(191, 128, 77, .22);
   --display: "Pixelify Sans", "Courier New", monospace;
-  --sans: "Pixelify Sans", "Segoe UI", sans-serif;
-  --wide: "Pixelify Sans", "Segoe UI", sans-serif;
+  --sans: "Inter", "Segoe UI", Arial, sans-serif;
+  --numeric: "Roboto Mono", "SFMono-Regular", Consolas, monospace;
+  --wide: "Inter", "Segoe UI", Arial, sans-serif;
   --content: min(1320px, calc(100vw - 112px));
   --header-h: 78px;
   --ease: cubic-bezier(.2, .75, .25, 1);
@@ -649,11 +650,23 @@ body.mobile-nav-open .mobile-menu-toggle span:last-child { transform: translateY
 }
 
 
-/* V13: keep admin, legal and 404 pages on the same Minecraft-inspired type system. */
+/* V14: keep the Minecraft display character without sacrificing numeric legibility. */
 html body.admin-body,
-html body.admin-body :where(*),
-html body.site-body.legal-body,
-html body.site-body.legal-body :where(*) {
-  font-family: "Pixelify Sans", "Courier New", monospace !important;
+html body.site-body.legal-body { font-family: var(--sans) !important; font-synthesis: none; }
+html body.admin-body :where(button, input, select, textarea) { font-family: var(--sans) !important; }
+html body.admin-body :where(.admin-page-heading h1, .admin-panel-head h2, .admin-login-card h1) {
+  font-family: var(--display) !important;
   font-synthesis: none;
 }
+html body.admin-body :where(.admin-stat-value, .admin-category-value, .admin-stat-foot,
+  .admin-partner-cell small, .admin-category-card-head small, .admin-activity-item span:last-child,
+  [data-numeric], .numeric) {
+  font-family: var(--numeric) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: 0;
+  font-synthesis: none;
+}
+html body.admin-body .admin-stat-value { font-size: clamp(29px, 2.4vw, 36px); font-weight: 500; }
+html body.admin-body .admin-category-value { font-size: 10px; }
+html body.admin-body .admin-partner-cell small { font-size: 9px; }
