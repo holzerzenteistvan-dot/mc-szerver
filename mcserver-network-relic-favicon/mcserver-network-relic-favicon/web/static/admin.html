@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b08">
+  <meta name="mcserver-build" content="20261205-v21-quality-and-resilience">
+  <link rel="icon" href="/favicon.ico?v=20261205-v21-quality-and-resilience" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261205-v21-quality-and-resilience">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261205-v21-quality-and-resilience">
+  <title>Admin konzol – MCSERVER NETWORK┃HU</title>
+  <meta name="description" content="Minecraft Partnerhálózat adminisztrációs konzol.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20261205-v21-quality-and-resilience">
+  <link rel="stylesheet" href="/static/legal.css?v=20261205-v21-quality-and-resilience">
+  <script src="/static/admin.js?v=20261205-v21-quality-and-resilience" defer></script>
+</head>
+<body class="admin-body">
+  <section id="login-screen" class="admin-login-screen">
+    <form id="login-form" class="admin-login-card">
+      <div class="admin-login-logo" aria-hidden="true">M</div>
+      <div class="section-kicker">MCSERVER NETWORK┃HU / ADMINISZTRÁCIÓ</div>
+      <h1>Üdvözöl az admin konzol.</h1>
+      <p>Jelentkezz be a partnerhálózat kezelőfelületére. A hozzáférést az adminjelszó védi.</p>
+      <div class="admin-field"><label for="admin-password">ADMIN JELSZÓ</label><input id="admin-password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Add meg az adminjelszót"></div>
+      <button class="admin-button" type="submit">Belépés a konzolba <span>→</span></button>
+      <p id="login-message" class="admin-message" role="status"></p>
+      <a class="admin-login-back" href="/">← Vissza a partneroldalra</a>
+    </form>
+  </section>
+
+  <div id="admin-app" class="admin-shell" hidden>
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/">
+        <span class="admin-brand-icon" aria-hidden="true">M</span>
+        <span class="admin-brand-copy"><strong>MCSERVER NETWORK┃HU</strong><small>ADMINISZTRÁCIÓS KÖZPONT</small></span>
+      </a>
+      <div class="admin-side-label">KEZELÉS</div>
+      <nav class="admin-nav" id="admin-nav" aria-label="Admin navigáció">
+        <button type="button" class="is-active" data-section="dashboard"><span class="admin-nav-icon">▦</span>Áttekintés</button>
+        <button type="button" data-section="partners"><span class="admin-nav-icon">◈</span>Partnerek</button>
+        <button type="button" data-section="categories"><span class="admin-nav-icon">▤</span>Kategóriák</button>
+        <button type="button" data-section="issues"><span class="admin-nav-icon">⚑</span>Hibaközpont</button>
+        <button type="button" data-section="settings"><span class="admin-nav-icon">⚙</span>Beállítások</button>
+      </nav>
+      <div class="admin-sidebar-bottom">
+        <div class="admin-connection"><i></i> Kapcsolat aktív</div>
+        <a class="admin-return" href="/">↗ Nyilvános partneroldal</a>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb"><span>ADMINISZTRÁCIÓ</span><span> / </span><strong id="breadcrumb-current">Áttekintés</strong></div>
+        <div class="admin-user"><span class="admin-user-avatar">M</span><span>Adminisztrátor</span><button class="admin-button neutral" id="logout-button" type="button">Kilépés</button></div>
+      </header>
+      <div class="admin-content-wrap">
+        <section class="admin-content-section is-active" data-panel="dashboard">
+          <div class="admin-page-heading"><div><div class="section-kicker">HÁLÓZATI ÁTTEKINTÉS / 01</div><h1>Áttekintés</h1><p>A partnerhálózat pillanatképe és legfontosabb műveletei.</p></div><button class="admin-button" id="dashboard-refresh" type="button">↻ Adatok frissítése</button></div>
+          <div class="admin-stat-grid" id="admin-stat-grid">
+            <div class="admin-stat-card"><span class="admin-stat-label">ÖSSZES PARTNER</span><strong class="admin-stat-value">—</strong><span class="admin-stat-foot">Nyilvános szerverek</span></div>
+            <div class="admin-stat-card"><span class="admin-stat-label">KATEGÓRIÁK</span><strong class="admin-stat-value">—</strong><span class="admin-stat-foot">Aktív játékmódok</span></div>
+            <div class="admin-stat-card"><span class="admin-stat-label">LEJÁRT LINK</span><strong class="admin-stat-value">—</strong><span class="admin-stat-foot">Ellenőrzést igényel</span></div>
+            <div class="admin-stat-card"><span class="admin-stat-label">FELDOLGOZÁSI HIBÁK</span><strong class="admin-stat-value">—</strong><span class="admin-stat-foot">Üzenetek, amelyeket ellenőrizni kell</span></div>
+          </div>
+          <div class="admin-grid-two">
+            <section class="admin-panel"><div class="admin-panel-head"><div><h2>Kategória szerinti eloszlás</h2><p>Partnerek száma az egyes játékmódokban.</p></div></div><div id="admin-category-bars" class="admin-category-bars"><div class="admin-empty">Statisztika betöltése…</div></div></section>
+            <section class="admin-panel"><div class="admin-panel-head"><div><h2>Gyors műveletek</h2><p>A leggyakrabban használt adminisztrációs funkciók.</p></div></div><div class="admin-activity-list"><button class="admin-button" data-jump="partners" type="button">◈ Partnerek kezelése →</button><button class="admin-button neutral" data-jump="categories" type="button">▤ Kategóriák szerkesztése →</button><button class="admin-button neutral" data-jump="issues" type="button">⚑ Hibák áttekintése →</button><button class="admin-button neutral" id="quick-resync" type="button">↻ Teljes szinkron kérése</button></div><p id="dashboard-message" class="admin-message" role="status"></p></section>
+          </div>
+          <section class="admin-panel sync-monitor"><div class="admin-panel-head"><div><h2>Discord szinkron állapota</h2><p>A Discord-kapcsolat, az előzményfeldolgozás és a törölt hirdetések automatikus ellenőrzése.</p></div><span id="sync-status-pill" class="status-pill">ELLENŐRZÉS</span></div><strong id="sync-status-text" class="sync-status-text">Állapot lekérdezése…</strong><div class="sync-progress-track"><span id="sync-progress-fill"></span></div><p id="sync-status-details" class="admin-message" role="status">A bot állapotára várunk.</p><div class="source-cleanup-status"><span>Discord-hirdetések ellenőrzése</span><strong id="source-cleanup-status">Az első ellenőrzésre vár</strong></div></section>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Rendszerállapot</h2><p>A weboldal és az adatkezelés gyors ellenőrzése.</p></div><span class="status-pill">MŰKÖDIK</span></div><div class="admin-activity-list"><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Web API</strong><span>Elérhető</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partneradatbázis</strong><span>SQLite</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Partneradatok szinkronja</strong><span id="bridge-system-status">A Discord-bot kapcsolatára vár</span></div></div></section>
+        </section>
+
+        <section class="admin-content-section" data-panel="partners">
+          <div class="admin-page-heading"><div><div class="section-kicker">PARTNERKEZELÉS / 02</div><h1>Partnerkezelés</h1><p>Szerveradatok, kategóriakapcsolatok és láthatóság kezelése.</p></div><button class="admin-button" id="partners-reload" type="button">↻ Lista frissítése</button></div>
+          <section class="admin-panel">
+            <div class="admin-toolbar"><label class="admin-search"><span>⌕</span><input id="partner-search" type="search" placeholder="Keresés név vagy leírás alapján…"></label><select class="admin-select" id="partner-status-filter"><option value="all">Minden állapot</option><option value="active">Aktív</option><option value="hidden">Rejtett</option><option value="expired_link">Lejárt link</option><option value="deleted">Törölt</option></select></div>
+            <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>SZERVER</th><th>NÉV / LEÍRÁS</th><th>KATEGÓRIÁK – TÖBB IS VÁLASZTHATÓ</th><th>ÁLLAPOT</th><th>MŰVELETEK</th></tr></thead><tbody id="partner-table-body"><tr><td colspan="5" class="admin-empty">Partnerek betöltése…</td></tr></tbody></table></div>
+            <p id="partner-message" class="admin-message" role="status"></p>
+          </section>
+        </section>
+
+        <section class="admin-content-section" data-panel="categories">
+          <div class="admin-page-heading"><div><div class="section-kicker">JÁTÉKMÓD BEÁLLÍTÁSOK / 03</div><h1>Kategóriák</h1><p>A játékmódok neve, ikonja, színe és sorrendje itt állítható be.</p></div></div>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Meglévő kategóriák</h2><p>A kategóriakulcs belső azonosító; a név, ikon és szín szabadon módosítható.</p></div></div><div id="category-editor" class="admin-category-editor"><div class="admin-empty">Kategóriák betöltése…</div></div><p id="category-message" class="admin-message" role="status"></p></section>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Új kategória létrehozása</h2><p>Az új kategória az AI kategóriaválasztási lehetőségei közé is bekerül.</p></div></div><form id="category-form" class="admin-create-category"><div class="admin-field"><label for="category-key">KULCS (ANGOL)</label><input id="category-key" required pattern="[a-z0-9_-]+" maxlength="40" placeholder="survival"></div><div class="admin-field"><label for="category-name">MEGJELENÍTETT NÉV</label><input id="category-name" required maxlength="60" placeholder="Survival"></div><div class="admin-field"><label for="category-emoji">IKON</label><input id="category-emoji" maxlength="8" value="📁"></div><div class="admin-field"><label for="category-color">SZÍN</label><input id="category-color" type="color" value="#8993a4"></div><button class="admin-button" type="submit">+ Kategória létrehozása</button></form></section>
+        </section>
+
+        <section class="admin-content-section" data-panel="issues">
+          <div class="admin-page-heading"><div><div class="section-kicker">RENDSZERELLENŐRZÉS / 04</div><h1>Hibaközpont</h1><p>Hibás feldolgozások és lejárt Discord-meghívók áttekintése.</p></div><button class="admin-button neutral" id="issues-reload" type="button">↻ Frissítés</button></div>
+          <div class="admin-grid-two"><section class="admin-panel"><div class="admin-panel-head"><div><h2>Végleges feldolgozási hibák</h2><p>Azok az üzenetek, amelyeket a bot többszöri próbálkozás után sem tudott feldolgozni.</p></div></div><div id="failed-list" class="admin-issue-list"><div class="admin-empty">Betöltés…</div></div></section><section class="admin-panel"><div class="admin-panel-head"><div><h2>Lejárt meghívók</h2><p>Érvénytelen vagy lejárt szervermeghívók.</p></div></div><div id="expired-list" class="admin-issue-list"><div class="admin-empty">Betöltés…</div></div></section></div>
+          <section class="admin-panel" style="margin-top:16px"><div class="admin-panel-head"><div><h2>AI-újrapróbálási várólista</h2><p>Ezeket a partnereket a bot már elmentette a Discord-csatorna alapján. A Groq a kvótakorlát feloldása után automatikusan újrapróbálja az elemzésüket.</p></div></div><div id="pending-ai-list" class="admin-issue-list"><div class="admin-empty">Betöltés…</div></div></section>
+        </section>
+
+        <section class="admin-content-section" data-panel="settings">
+          <div class="admin-page-heading"><div><div class="section-kicker">KÖZÖSSÉGI BEÁLLÍTÁSOK / 05</div><h1>Beállítások</h1><p>A nyilvános partnerlista és a háttérfolyamatok viselkedése.</p></div></div>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Nyilvános megjelenítés</h2><p>Az itt módosított beállítások azonnal érvénybe lépnek.</p></div></div><div class="admin-setting-row"><div><strong>Lejárt meghívók megjelenítése</strong><small>Bekapcsolva figyelmeztetéssel jelennek meg; kikapcsolva eltűnnek a nyilvános listából.</small></div><label class="admin-toggle"><input id="show-expired" type="checkbox"><span></span></label></div><p id="settings-message" class="admin-message" role="status"></p></section>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Discord szinkronizálás</h2><p>A bot újra végigolvassa a beállított partnercsatornák előzményeit. A folyamat állapotát az Áttekintés oldalon követheted.</p></div></div><button class="admin-button" id="settings-resync" type="button">↻ Teljes előzmény újraszinkronizálása</button><p id="resync-message" class="admin-message" role="status"></p></section>
+          <section class="admin-panel"><div class="admin-panel-head"><div><h2>Biztonsági információ</h2><p>Az admin munkamenet HttpOnly sütiben tárolódik. A jelszó a szerver `.env` fájljában van beállítva.</p></div></div><div class="admin-activity-list"><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Admin API</strong><span>Hitelesítés szükséges</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Publikus API</strong><span>Csak aktív partnerek</span></div><div class="admin-activity-item"><i class="admin-activity-dot"></i><strong>Meghívó ellenőrzés</strong><span>Discord domain engedélyezőlista</span></div></div></section>
+        </section>
+      </div>
+    </main>
+  </div>
+  <nav class="admin-legal-links" aria-label="Jogi oldalak"><a href="/eula">Felhasználási feltételek</a><a href="/adatkezeles">Adatkezelés</a><a href="/sutik">Sütik</a><a href="/impresszum">Impresszum</a></nav>
+</body>
+</html>

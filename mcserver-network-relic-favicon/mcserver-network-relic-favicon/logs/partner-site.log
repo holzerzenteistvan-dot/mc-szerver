@@ -1,0 +1,7 @@
+{"timestamp": "2026-12-05T17:26:57.466380+00:00", "level": "WARNING", "logger": "discord.client", "message": "PyNaCl is not installed, voice will NOT be supported", "created": 1796491617.466099}
+{"timestamp": "2026-12-05T17:26:57.466672+00:00", "level": "WARNING", "logger": "discord.client", "message": "davey is not installed, voice will NOT be supported", "created": 1796491617.4665387}
+{"timestamp": "2026-12-05T17:26:57.466940+00:00", "level": "INFO", "logger": "__main__", "message": "Discord bot csatlakozásának indítása", "event": "discord_login_start", "created": 1796491617.4668398}
+{"timestamp": "2026-12-05T17:26:57.467055+00:00", "level": "INFO", "logger": "discord.client", "message": "logging in using static token", "created": 1796491617.4669993}
+{"timestamp": "2026-12-05T17:26:57.583573+00:00", "level": "INFO", "logger": "web.app", "message": "A webkiszolgáló elindult", "event": "web_started", "created": 1796491617.5833519}
+{"timestamp": "2026-12-05T17:26:58.495675+00:00", "level": "CRITICAL", "logger": "__main__", "message": "A Discord nem fogadta el a DISCORD_TOKEN értékét. Ellenőrizd a Render Environment beállítását; a bot nem fogja ismételten próbálgatni a hibás tokent.", "created": 1796491618.4955254}
+{"timestamp": "2026-12-05T17:28:27.842115+00:00", "level": "INFO", "logger": "web.api", "message": "Adminbelépés sikeres", "event": "admin_login_success", "created": 1796491707.8419693}
