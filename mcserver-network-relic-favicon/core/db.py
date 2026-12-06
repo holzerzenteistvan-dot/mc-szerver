@@ -307,7 +307,7 @@ def _recover_interrupted_messages() -> None:
 
 def _ensure_category_reprocessing_migration() -> None:
     """Schedule one safe historical reclassification after category logic changes."""
-    classification_version = "mcserver-source-category-union-v10-429-json-recovery"
+    classification_version = "mcserver-authoritative-mode-category-v11-no-ai-union"
     with _connect() as connection:
         row = connection.execute(
             "SELECT value FROM settings WHERE key = 'category_classification_version'"

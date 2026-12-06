@@ -40,9 +40,11 @@ Szabályok:
 - Nem partnerhirdetés vagy Discord-meghívót nem tartalmazó beszélgetés esetén {"partners":[]}.
 - Egy üzenet több külön partnerhirdetést is tartalmazhat; külön objektumokat adj vissza.
 - Engedélyezett kategóriák: {allowed_categories}. Kategóriák jelentése: {category_guidance}.
-- Egy szerver több játékmódot is kínálhat. A categories tömbbe MINDEN, a hirdetésben konkrétan alátámasztott játékmód kerüljön. Ne válassz csak egyet.
-- Ha a forráscsatornához kategóriajavaslat tartozik, azt mindig add hozzá; ezt a tényt nem írhatod felül.
-- Ne következtess kategóriára általános reklámszövegből. Konkrét módnév vagy egyértelmű leírás szükséges.
+- A categories és category mező csak óvatos javaslat: ne találj ki játékmódot, és ne sorolj fel kategóriákat pusztán azért, mert a hirdetés pluginokat, fejlesztést vagy más szerverekhez készülő funkciókat említ.
+- Több kategóriát csak akkor javasolj, ha a hirdetés egyértelműen azt mondja, hogy a szerver mindegyik játékmódot kínálja.
+- A „JÁTÉKMÓD” vagy „GAME MODE” címke melletti érték a legerősebb forrás. Egy játékmód neve a szerver neve mellett vagy a „SMP szerver”, „KitPvP szerver” jellegű megfogalmazásban is használható.
+- Ne sorolj kategóriába pluginfejlesztő csapatot, tárhelyszolgáltatót, botot vagy általános Discord-közösséget pusztán azért, mert SMP/Kingdoms/KitPvP pluginról beszél.
+- A forráscsatorna nevét ne tekintsd a hirdetés tartalmának, és ne add hozzá automatikusan a categories mezőhöz. A végleges kategóriát a feldolgozó a forráscsatorna és a tényleges hirdetésszöveg alapján külön ellenőrzi.
 - A category az elsődleges kategória, és szerepeljen a categories tömbben.
 - A description rövid, természetes magyar játékmenet-összefoglaló legyen: legfeljebb 140 karakter. Ha a hirdetés csak adatmezőket tartalmaz, add vissza üres szövegként.
 - TILOS a description mezőbe másolni az olyan adatcímkéket, mint „TÁMOGATOTT VERZIÓ”, „SZERVER ÁLLAPOTA”, „JÁTÉKOSOK”, „SZERVER IP-CÍME”. Ezek külön adatmezők, nem leírások.
@@ -194,11 +196,6 @@ class PartnerExtractor:
                 response = await self._create_message(system_prompt, prompt)
                 parsed = _parse_json_response(response)
                 results = self._validate_partners(parsed["partners"], set(allowed_categories))
-                if channel_category_hint in allowed_categories:
-                    for partner in results:
-                        if channel_category_hint not in partner["categories"]:
-                            partner["categories"].append(channel_category_hint)
-                        partner["category"] = partner["categories"][0]
                 return results
             except GroqCoolingDown:
                 raise

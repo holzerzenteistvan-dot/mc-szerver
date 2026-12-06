@@ -32,6 +32,29 @@ CONTENT_CATEGORY_PATTERNS = {
     "duels": re.compile(r"(?<![a-z0-9])duels?(?![a-z0-9])|(?<![a-z0-9])1v1(?![a-z0-9])|(?<![a-z0-9])parbaj(?![a-z0-9])|(?<![a-z0-9])practice(?![a-z0-9])"),
 }
 
+SERVER_CONTEXT_RE = re.compile(
+    r"\b(?:minecraft\s+)?(?:szerver|server)\w*\b|\b(?:play|mc|join)\.[a-z0-9.-]+\.[a-z]{2,}\b|"
+    r"\b(?:szerver\s+ip|server\s+ip|j[aá]t[eé]kosok|players\s+online)\b",
+    re.IGNORECASE,
+)
+NON_SERVER_SERVICE_RE = re.compile(
+    r"\bpluginokat?\s+(?:k[eé]sz[ií]t|fejleszt)\w*\b|"
+    r"\bplugin\s+(?:fejleszt[oő]csapat|studio)\b|"
+    r"\b(?:minecraft\s+)?fejleszt[oő]csapat\b|"
+    r"\bhosting\s+szolg[aá]ltat[oó]\b|\bserver\s+hosting\s+provider\b",
+    re.IGNORECASE,
+)
+GENERIC_TAGS = {
+    "minecraft", "szerver", "server", "community", "kozosseg", "kozossegi",
+    "event", "events", "esemeny", "esemenyek", "online", "active", "aktiv",
+    "network", "discord", "plugin", "plugins", "pluginos", "partner",
+}
+CATEGORY_TAGS = {
+    "kitpvp", "opkitpvp", "pvp", "kingdom", "kingdoms", "kiralysag", "faction", "factions",
+    "smp", "survival", "tulelo", "vanilla", "minigame", "minigames", "bedwars", "skywars",
+    "oneblock", "skyblock", "skypvp", "duel", "duels", "practice", "1v1",
+}
+
 
 def _ascii_normalize(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value.casefold())
@@ -49,17 +72,112 @@ def detect_channel_category(channel_id: int, channel_name: str) -> str | None:
     normalized = normalize_channel_name(channel_name)
     if not normalized:
         return None
-    matches = [
-        (len(normalize_channel_name(alias)), category)
+    matches = {
+        category
         for alias, category in CHANNEL_CATEGORY_ALIASES.items()
         if normalize_channel_name(alias) in normalized
-    ]
-    return sorted(matches, reverse=True)[0][1] if matches else None
+    }
+    # A channel name containing multiple mode names is ambiguous. Do not select
+    # one arbitrarily; an explicit channel-ID mapping remains authoritative.
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def _match_mode_value(value: str, allowed_keys: set[str]) -> list[str]:
+    """Match only the supplied mode field/value, never unrelated ad copy."""
+    normalized = _ascii_normalize(value)
+    matches: list[tuple[int, str]] = []
+    for category, pattern in CONTENT_CATEGORY_PATTERNS.items():
+        if category not in allowed_keys:
+            continue
+        for match in pattern.finditer(normalized):
+            prefix = normalized[max(0, match.start() - 24):match.start()]
+            if re.search(r"\b(?:nem|not|no|nincs|without|kiveve|excluding)\s+(?:a\s+)?$", prefix):
+                continue
+            matches.append((match.start(), category))
+    matches.sort(key=lambda item: item[0])
+    return list(dict.fromkeys(category for _, category in matches))
 
 
 def detect_content_categories(text: str, allowed_keys: set[str]) -> list[str]:
-    normalized = _ascii_normalize(text)
-    return [category for category, pattern in CONTENT_CATEGORY_PATTERNS.items() if category in allowed_keys and pattern.search(normalized)]
+    """Conservative category detection.
+
+    An explicit JÁTÉKMÓD field can contain several modes. Free-form text is
+    considered only when it clearly advertises a Minecraft server and yields
+    exactly one unambiguous mode. Plugin studios and service ads are not game
+    servers merely because their copy mentions SMP/Kingdoms plugins.
+    """
+    source = str(text or "")
+    facts = extract_server_fields(source)
+    explicit_mode = str(facts.get("game_mode") or "").strip()
+    if explicit_mode:
+        return _match_mode_value(explicit_mode, allowed_keys)
+
+    normalized = _ascii_normalize(source)
+    if NON_SERVER_SERVICE_RE.search(normalized) and not any(
+        facts.get(key) for key in ("server_address", "minecraft_players", "server_status")
+    ):
+        return []
+    if not SERVER_CONTEXT_RE.search(normalized):
+        return []
+
+    matches = _match_mode_value(normalized, allowed_keys)
+    # If multiple unrelated modes are merely mentioned in a paragraph, the
+    # post does not prove that the server actually offers all of them.
+    return matches if len(matches) == 1 else []
+
+
+def resolve_message_categories(
+    text: str,
+    source_fields: dict[str, Any],
+    channel_category_hint: str | None,
+    allowed_keys: set[str],
+) -> list[str]:
+    """Resolve authoritative categories before considering any AI suggestion."""
+    if NON_SERVER_SERVICE_RE.search(_ascii_normalize(text)) and not any(
+        source_fields.get(key) for key in ("server_address", "minecraft_players", "server_status")
+    ):
+        return ["other"]
+    explicit_mode = str(source_fields.get("game_mode") or "").strip()
+    if explicit_mode:
+        explicit_categories = _match_mode_value(explicit_mode, allowed_keys)
+        if explicit_categories:
+            return explicit_categories
+        if channel_category_hint in allowed_keys:
+            return [channel_category_hint]
+        return ["other"]
+    if channel_category_hint in allowed_keys:
+        return [channel_category_hint]
+    inferred = detect_content_categories(text, allowed_keys)
+    return inferred or ["other"]
+
+
+def clean_partner_tags(raw_tags: Any, source_text: str) -> list[str]:
+    """Keep only useful tags that are visibly supported by the source post."""
+    if not isinstance(raw_tags, list):
+        return []
+    normalized_source = _ascii_normalize(source_text)
+    result: list[str] = []
+    seen: set[str] = set()
+    for raw_tag in raw_tags[:10]:
+        tag = re.sub(r"\s+", " ", str(raw_tag or "")).strip(" #,.;:-")[:28]
+        normalized_tag = _ascii_normalize(tag)
+        compact = re.sub(r"[^a-z0-9]+", "", normalized_tag)
+        if not compact or len(compact) < 3 or compact in GENERIC_TAGS or compact in CATEGORY_TAGS:
+            continue
+        if compact in seen:
+            continue
+        # An AI tag is not accepted unless the same term occurs in the source.
+        words = [re.escape(part) for part in normalized_tag.split() if part]
+        if not words:
+            continue
+        phrase_pattern = r"(?<![a-z0-9])" + r"\s+".join(words) + r"(?![a-z0-9])"
+        if not re.search(phrase_pattern, normalized_source):
+            continue
+        seen.add(compact)
+        result.append(tag)
+        if len(result) >= 4:
+            break
+    return result
 
 
 def clean_fallback_description(text: str, category: str | None = None) -> str:
@@ -146,8 +264,8 @@ class PartnerProcessor:
 
                 general_partner_channel = "partner" in normalize_channel_name(channel_name)
                 source_fields = extract_server_fields(text_content)
-                source_categories = detect_content_categories(
-                    text_content + "\n" + str(source_fields.get("game_mode") or ""), allowed_keys
+                source_categories = resolve_message_categories(
+                    text_content, source_fields, channel_category_hint, allowed_keys
                 )
                 needs_ai_retry = False
                 ai_error_reason = ""
@@ -173,8 +291,6 @@ class PartnerProcessor:
 
                 if not partner_posts:
                     fallback_categories = list(source_categories)
-                    if channel_category_hint:
-                        fallback_categories.insert(0, channel_category_hint)
                     if not fallback_categories:
                         fallback_categories = ["other"]
                     fallback_categories = list(dict.fromkeys(fallback_categories))
@@ -238,17 +354,11 @@ class PartnerProcessor:
                             )
 
                         fallback_name = fallback_partner_name(text_content) or str(invite_result.get("name") or f"Minecraft közösség ({code})")
-                        # Trust the source channel and explicit JÁTÉKMÓD field first.
-                        # AI labels are useful enrichment, but must not override facts
-                        # directly stated in the actual Discord advertisement.
-                        post_categories: list[str] = []
-                        if channel_category_hint:
-                            post_categories.append(channel_category_hint)
-                        post_categories.extend(source_categories)
-                        post_categories.extend(partner.get("categories") or [partner.get("category", "other")])
-                        post_categories = [key for key in dict.fromkeys(post_categories) if key in allowed_keys]
-                        if not post_categories:
-                            post_categories = ["other"]
+                        # The AI may summarize a post, but its category guesses are
+                        # not trusted. Categories come only from an explicit mode
+                        # field, one unambiguous server-mode mention, or the mapped
+                        # source channel.
+                        post_categories = list(source_categories) or ["other"]
 
                         resolved_guild_id = str(invite_result.get("guild_id") or "")
                         identity = f"guild:{resolved_guild_id}" if resolved_guild_id else f"invite:{code}"
@@ -264,7 +374,7 @@ class PartnerProcessor:
                             "description": ai_description or fallback_description,
                             "category": post_categories[0],
                             "categories": post_categories,
-                            "tags": partner.get("tags", [])[:5],
+                            "tags": clean_partner_tags(partner.get("tags", []), text_content),
                             "confidence": partner.get("confidence", 0.0),
                             "invite_code": code,
                             "invite_url": f"https://discord.gg/{code}",
@@ -320,10 +430,7 @@ class PartnerProcessor:
                             extra={"event": "unassigned_invite_saved", "channel_id": str(channel_id), "message_id": str(message.id), "error_type": type(invite_error).__name__},
                         )
                     fallback_name = fallback_partner_name(text_content) or str(invite_result.get("name") or f"Minecraft közösség ({code})")
-                    fallback_categories = detect_content_categories(text_content, allowed_keys)
-                    if channel_category_hint:
-                        fallback_categories.insert(0, channel_category_hint)
-                    fallback_categories = list(dict.fromkeys(key for key in fallback_categories if key in allowed_keys)) or ["other"]
+                    fallback_categories = list(source_categories) or ["other"]
                     resolved_guild_id = str(invite_result.get("guild_id") or "")
                     identity = f"guild:{resolved_guild_id}" if resolved_guild_id else f"invite:{code}"
                     item = {

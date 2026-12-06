@@ -50,7 +50,7 @@ A projekt az általad küldött képek alapján az alábbi nyolc kategóriával 
 
 A bot a csatornanevek alapján automatikusan felismeri ezeket a kategóriákat, az ékezetes `egyéb` nevet is. A `PARTNER_CHANNEL_CATEGORY_MAP` opcionális változóval kézzel is megadhatod a csatornaazonosító és kategóriakulcs párosítását, ha a csatorna neve eltér a fentiektől.
 
-A képen látható `#partnerek` csatornát is hozzáadhatod a `PARTNER_CHANNEL_IDS` mezőhöz. Ehhez nem kell kategóriát rögzíteni: ezen a csatornán az AI a hirdetés szövege alapján választ a nyolc kategória közül. Ha a `#partnerek` csatorna csak egy kategóriaelválasztó, nem pedig tényleges üzenetcsatorna, ne add hozzá.
+A képen látható `#partnerek` csatornát is hozzáadhatod a `PARTNER_CHANNEL_IDS` mezőhöz. Ehhez nem kell kategóriát rögzíteni: a bot az explicit `JÁTÉKMÓD` mezőt, majd az egyértelmű szerverleírást használja. Az AI kategóriajavaslata önmagában nem elég a besoroláshoz. Ha a `#partnerek` csatorna csak egy kategóriaelválasztó, nem pedig tényleges üzenetcsatorna, ne add hozzá.
 
 Példa a `.env` fájlban (az alábbi értékek csak szemléltető helyőrzők, cseréld a saját Discord-azonosítóidra):
 
@@ -183,7 +183,9 @@ Kategóriákat a `/admin` oldalon is kezelhetsz: átírhatod a magyar megjelení
 - `/partner kategoria_torles`
 - `/partner kategoria`
 
-Az AI kizárólag az adatbázisban szereplő kategóriakulcsok közül választhat. A csatorna neve vagy `PARTNER_CHANNEL_CATEGORY_MAP` értéke kategóriajavaslatként szolgál; a hirdetés egyértelmű tartalma felülírhatja ezt.
+Az AI kizárólag az adatbázisban szereplő kategóriakulcsok közül adhat javaslatot, de a végleges besorolást nem az AI dönti el. A bot először a hirdetés `JÁTÉKMÓD` mezőjét ellenőrzi; ez felülírja a csatorna kategóriáját. Ha nincs ilyen mező, az explicit csatorna-ID-hozzárendelés vagy az egyértelmű kategóriacsatorna-név a következő forrás. Általános szövegből csak akkor választ kategóriát, ha a hirdetés tényleges Minecraft-szervert ír le, és pontosan egy játékmód azonosítható. Pluginfejlesztő, pluginstúdió, tárhelyszolgáltató vagy általános Discord-közösség nem kerül SMP/Kingdoms/KitPvP kategóriába pusztán azért, mert ilyen pluginokat vagy funkciókat említ. Több kategória csak explicit, több játékmódot felsoroló `JÁTÉKMÓD` mezőből kerül a partnerhez.
+
+A kategorizálás minden új verziója egyszeri történeti újrafeldolgozást indíthat. A bot következő indulásakor újraolvassa a figyelt Discord-csatornákat, eltávolítja az adott üzenethez korábban rögzített automatikus kategóriákat, majd a szigorúbb szabályokkal újra felveszi őket. A kézzel, admin által beállított kategóriahivatkozásokat ez nem törli.
 
 ## 7. Működés és adminisztráció
 
@@ -191,7 +193,7 @@ Az AI kizárólag az adatbázisban szereplő kategóriakulcsok közül választh
 
 A parancsok használatához a felhasználónak rendelkeznie kell valamelyik `ADMIN_ROLE_IDS` szerepkörrel.
 
-- `/partner szinkron` – újra beolvassa a figyelt csatornák teljes előzményét; a már sikeresen feldolgozott üzeneteket kihagyja.
+- `/partner szinkron` – újra beolvassa és újrafeldolgozza a figyelt csatornák teljes előzményét, beleértve a már korábban feldolgozott hirdetéseket is.
 - `/partner kategoria` – partner kategóriájának kézi módosítása. A kézzel módosított mezőt az AI később nem írja felül.
 - `/partner elrejtes` és `/partner megjelenites` – a partner weboldali láthatóságának módosítása.
 - `/partner lista` – partnerek listája kategóriánként.
@@ -317,7 +319,7 @@ A projekt nem tartalmaz előre elkészített Dockerfile-t. Konténerben a Python
 |---|---|
 | A bot nem látja az üzenetek szövegét | A Developer Portal Bot oldalán kapcsold be a Message Content Intentet, és ellenőrizd a kódban is. |
 | A bot nem olvassa a csatornát | Ellenőrizd a `PARTNER_CHANNEL_IDS` értékét és a View Channels, Read Message History jogosultságokat. |
-| Rossz kategóriába kerül a partner | Ellenőrizd a csatorna nevét vagy add meg a `PARTNER_CHANNEL_CATEGORY_MAP` értékét. Az AI a hirdetés tartalmával felülbírálhatja a csatornajavaslatot. |
+| Rossz kategóriába kerül a partner | Ellenőrizd a `JÁTÉKMÓD` mezőt és a `PARTNER_CHANNEL_CATEGORY_MAP` értékét. A `JÁTÉKMÓD` mező az elsődleges; az AI önálló kategóriatalálata nem kerül automatikusan a partnerhez. Futtasd a `/partner szinkron` parancsot a korábbi hirdetések újraosztályozásához. |
 | A `/partner` parancs nem jelenik meg | Ellenőrizd a `GUILD_ID` értékét, az `applications.commands` scope-ot, majd indítsd újra a botot. |
 | A Groq API 401 hibát ad | Ellenőrizd a `GROQ_API_KEY` értékét, és hogy nem vontad-e vissza a kulcsot. |
 | A Groq API 404 hibát ad a modellre | Ellenőrizd a `GROQ_MODEL` értékét és a modell elérhetőségét a Groq Console-ban. |

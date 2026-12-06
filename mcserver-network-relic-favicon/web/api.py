@@ -215,7 +215,7 @@ def get_site_config() -> dict[str, str]:
     return {
         "community_name": "MCSERVER NETWORK┃HU",
         "community_description": "Magyar Minecraft-szerverek, partnerkedés és közösségi lehetőségek egy helyen.",
-        "build": "2026.12.06-v22-structured-server-profiles",
+        "build": "2026.12.06-v23-authoritative-categories",
     }
 
 

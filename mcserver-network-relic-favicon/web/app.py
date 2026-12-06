@@ -26,7 +26,7 @@ from web.legal_pages import build_legal_page
 configure_logging()
 logger = logging.getLogger(__name__)
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
-BUILD_VERSION = "2026.12.06-v22-structured-server-profiles"
+BUILD_VERSION = "2026.12.06-v23-authoritative-categories"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
