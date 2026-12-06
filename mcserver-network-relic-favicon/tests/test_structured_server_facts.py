@@ -151,15 +151,138 @@ def test_explicit_game_mode_values_map_to_site_categories(monkeypatch) -> None:
 
     allowed = {"kitpvp", "kingdoms", "smp", "minigames", "oneblock", "skypvp", "duels", "other"}
     cases = {
-        "OpKitPvP": "kitpvp",
-        "Kingdoms": "kingdoms",
-        "SMP": "smp",
-        "BedWars": "minigames",
-        "OneBlock": "oneblock",
-        "SkyPvP": "skypvp",
-        "Practice": "duels",
+        "OpKitPvP": ["kitpvp"],
+        "Kingdoms": ["kingdoms"],
+        "SMP": ["smp"],
+        "BedWars": ["minigames"],
+        "OneBlock": ["oneblock"],
+        "SkyPvP": ["skypvp"],
+        "Practice": ["duels"],
+        "SMP, Kingdoms": ["smp", "kingdoms"],
     }
     for mode, expected in cases.items():
-        facts = extract_server_fields(f"**JÁTÉKMÓD** `{mode}`")
-        categories = detect_content_categories(mode + " " + str(facts["game_mode"]), allowed)
-        assert expected in categories, (mode, categories)
+        source = f"**JÁTÉKMÓD** `{mode}`"
+        facts = extract_server_fields(source)
+        assert detect_content_categories(source, allowed) == expected
+        assert facts["game_mode"] == mode
+
+
+def test_plugin_studio_is_not_classified_by_plugin_game_mode_mentions(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake_groq = types.ModuleType("groq")
+    fake_groq.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    fake_groq.APIStatusError = type("APIStatusError", (Exception,), {})
+    fake_groq.AsyncGroq = type("AsyncGroq", (), {})
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    from bot.processor import detect_content_categories
+
+    allowed = {"kitpvp", "kingdoms", "smp", "minigames", "oneblock", "skypvp", "duels", "other"}
+    plugin_ad = (
+        "SOLAR STUDIOS – Minecraft Plugin Fejlesztés. A Solar Studios egy aktív "
+        "Minecraft fejlesztőcsapat, amely Kingdoms és SMP pluginokat készít."
+    )
+    assert detect_content_categories(plugin_ad, allowed) == []
+
+
+def test_freeform_server_ad_requires_one_unambiguous_mode(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake_groq = types.ModuleType("groq")
+    fake_groq.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    fake_groq.APIStatusError = type("APIStatusError", (Exception,), {})
+    fake_groq.AsyncGroq = type("AsyncGroq", (), {})
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    from bot.processor import detect_content_categories
+
+    allowed = {"kitpvp", "kingdoms", "smp", "minigames", "oneblock", "skypvp", "duels", "other"}
+    assert detect_content_categories("Strivex SMP – ranked SMP szerver, eventekkel", allowed) == ["smp"]
+    # Multiple mode names in an unlabelled paragraph are not proof that the
+    # community operates every mentioned mode. An explicit JÁTÉKMÓD field is
+    # required to assign multiple categories.
+    assert detect_content_categories("Minecraft szerverünk Kingdoms és SMP pluginokat kínál", allowed) == []
+    assert detect_content_categories("Szerverünkön nem SMP, hanem Kingdoms játékmód van.", allowed) == ["kingdoms"]
+
+
+def test_ai_tags_must_be_specific_and_present_in_source(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake_groq = types.ModuleType("groq")
+    fake_groq.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    fake_groq.APIStatusError = type("APIStatusError", (Exception,), {})
+    fake_groq.AsyncGroq = type("AsyncGroq", (), {})
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    from bot.processor import clean_partner_tags
+
+    assert clean_partner_tags(
+        ["SMP", "event", "community", "ranked", "economy", "crossplay"],
+        "Ranked SMP szerver, gazdasággal és eventekkel.",
+    ) == ["ranked"]
+
+
+def test_explicit_mode_field_overrides_conflicting_ai_or_channel_hint(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake_groq = types.ModuleType("groq")
+    fake_groq.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    fake_groq.APIStatusError = type("APIStatusError", (Exception,), {})
+    fake_groq.AsyncGroq = type("AsyncGroq", (), {})
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    from bot.processor import resolve_message_categories
+
+    allowed = {"kitpvp", "kingdoms", "smp", "minigames", "oneblock", "skypvp", "duels", "other"}
+    source = "**JÁTÉKMÓD** `SMP`\nMinecraft SMP szerverünk."
+    facts = extract_server_fields(source)
+    assert resolve_message_categories(source, facts, "kitpvp", allowed) == ["smp"]
+
+
+def test_unlabeled_plugin_service_falls_back_to_other_not_ai_category(monkeypatch) -> None:
+    import sys
+    import types
+
+    fake_groq = types.ModuleType("groq")
+    fake_groq.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    fake_groq.APIStatusError = type("APIStatusError", (Exception,), {})
+    fake_groq.AsyncGroq = type("AsyncGroq", (), {})
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    from bot.processor import resolve_message_categories
+
+    allowed = {"kitpvp", "kingdoms", "smp", "minigames", "oneblock", "skypvp", "duels", "other"}
+    source = "Solar Studios Minecraft Plugin Fejlesztés; aktív Minecraft fejlesztőcsapat, SMP és Kingdoms pluginokat készítünk."
+    facts = extract_server_fields(source)
+    assert resolve_message_categories(source, facts, "smp", allowed) == ["other"]
+
+
+def test_reprocessing_message_replaces_its_old_category_links(tmp_path) -> None:
+    from core.config import settings
+
+    original_path = settings.database_path
+    object.__setattr__(settings, "database_path", tmp_path / "category-reprocess.db")
+    try:
+        db.initialize_database()
+        base = {
+            "name": "Mode Test Network", "description": "", "category": "kingdoms",
+            "categories": ["kingdoms", "smp"], "tags": [], "invite_code": "modetest1",
+            "invite_url": "https://discord.gg/modetest1", "discord_guild_id": "123450001",
+            "confidence": 0.9, "link_valid": True,
+        }
+        created, ids = db.replace_message_partners("mode-message", "mode-channel", [base])
+        assert created == 1
+        assert set(db.get_partner(ids[0])["categories"]) == {"kingdoms", "smp"}
+
+        corrected = {**base, "category": "smp", "categories": ["smp"]}
+        db.replace_message_partners("mode-message", "mode-channel", [corrected])
+        current = db.get_partner(ids[0])
+        assert current["categories"] == ["smp"]
+        assert current["category"] == "smp"
+    finally:
+        object.__setattr__(settings, "database_path", original_path)

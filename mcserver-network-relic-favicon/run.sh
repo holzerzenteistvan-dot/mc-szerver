@@ -55,7 +55,7 @@ if [[ -z "$ON_HOSTED" ]] && command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :
   exit 1
 fi
 
-echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.06-v22-structured-server-profiles"
+echo "MCSERVER NETWORK┃HU | RELEASE: 2026.12.06-v23-authoritative-categories"
 echo "Projektmappa: $(pwd)"
 echo "Render Start Command: bash run.sh"
 

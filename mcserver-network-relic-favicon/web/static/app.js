@@ -1,6 +1,6 @@
 (() => {
   window.__mcPartnerAppStarted = false;
-  const BUILD_VERSION = "20261206-v22-structured-server-profiles";
+  const BUILD_VERSION = "20261206-v23-authoritative-categories";
   const CATEGORY_ROUTES = {
     kitpvp: "/kitpvp",
     kingdoms: "/kingdoms",
@@ -108,8 +108,34 @@
   }
 
   function partnerCategories(partner) {
-    if (Array.isArray(partner.categories) && partner.categories.length) return partner.categories;
-    return partner.category ? [partner.category] : ["other"];
+    const known = new Set(state.categories.map((item) => item.key));
+    const values = Array.isArray(partner.categories) ? partner.categories : [partner.category];
+    const unique = [...new Set(values.map((value) => String(value || "").trim().toLowerCase()))]
+      .filter((key) => key && known.has(key));
+    return unique.length ? unique : [known.has(partner.category) ? partner.category : "other"];
+  }
+
+  function visiblePartnerTags(partner) {
+    const categoryNames = new Set([
+      "kitpvp", "opkitpvp", "pvp", "kingdom", "kingdoms", "kiralysag", "faction", "factions",
+      "smp", "survival", "tulelo", "vanilla", "minigame", "minigames", "bedwars", "skywars",
+      "oneblock", "skyblock", "skypvp", "duel", "duels", "practice", "1v1", "other", "egyeb",
+    ]);
+    const generic = new Set([
+      "minecraft", "szerver", "server", "community", "kozosseg", "kozossegi", "event", "events",
+      "esemeny", "esemenyek", "online", "active", "aktiv", "network", "discord", "plugin", "plugins",
+      "pluginos", "partner",
+    ]);
+    const normalize = (value) => String(value || "").toLocaleLowerCase("hu")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+    const categories = new Set(partnerCategories(partner).map(normalize));
+    partnerCategories(partner).forEach((key) => categories.add(normalize(categoryFor(key).name)));
+    return [...new Set((Array.isArray(partner.tags) ? partner.tags : [])
+      .map((tag) => String(tag || "").trim())
+      .filter((tag) => {
+        const key = normalize(tag);
+        return key && !generic.has(key) && !categoryNames.has(key) && !categories.has(key);
+      }))].slice(0, 3);
   }
 
   function categoryFor(key) {
@@ -318,7 +344,7 @@
     if (categories.childElementCount) card.append(categories);
 
     const tags = node("div", "server-keywords");
-    (Array.isArray(partner.tags) ? partner.tags : []).slice(0, 4).forEach((tag) => {
+    visiblePartnerTags(partner).forEach((tag) => {
       const cleanTag = String(tag || "").trim();
       if (cleanTag) tags.append(node("span", "server-keyword", cleanTag));
     });
