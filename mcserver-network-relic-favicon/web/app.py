@@ -20,12 +20,13 @@ from core.db import initialize_database
 from core.logging_config import configure_logging
 from web.api import admin_router, bridge_router, router
 from bot.text_clean import clean_partner_summary
+from core.structured_data import clean_human_description, is_metadata_dump
 from web.legal_pages import build_legal_page
 
 configure_logging()
 logger = logging.getLogger(__name__)
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
-BUILD_VERSION = "2026.12.05-v21-quality-and-resilience"
+BUILD_VERSION = "2026.12.06-v22-structured-server-profiles"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -148,10 +149,55 @@ def _safe_icon_url(partner: dict[str, Any]) -> str | None:
     return None
 
 
+def _safe_website_url(value: Any) -> str | None:
+    candidate = str(value or "").strip()
+    if not candidate.startswith("https://") or any(char in candidate for char in '\r\n\"<>'):
+        return None
+    return candidate[:300]
+
+
+def _server_facts_markup(partner: dict[str, Any]) -> str:
+    fields: list[str] = []
+    facts = (
+        ("minecraft_players", "Minecraft-játékosok", "players"),
+        ("server_status", "Szerver állapota", "status"),
+        ("minecraft_version", "Minecraft-verzió", "version"),
+        ("platform", "Platform", "platform"),
+        ("server_address", "Szervercím", "address"),
+    )
+    raw_status = str(partner.get("server_status") or "").casefold()
+    status_class = "maintenance" if any(word in raw_status for word in ("karbantart", "maintenance")) else (
+        "offline" if any(word in raw_status for word in ("offline", "zárva", "zarva")) else (
+            "online" if any(word in raw_status for word in ("online", "nyitva")) else "neutral"
+        )
+    )
+    for key, label, kind in facts:
+        value = str(partner.get(key) or "").strip()
+        if not value:
+            continue
+        safe_value = html.escape(value)
+        value_class = f" server-fact-value--{status_class}" if kind == "status" else ""
+        fields.append(
+            f'<div class="server-fact server-fact--{kind}"><span class="server-fact-label">{label}</span>'
+            f'<strong class="server-fact-value{value_class}">{safe_value}</strong></div>'
+        )
+    website = _safe_website_url(partner.get("website_url"))
+    if website:
+        fields.append(
+            '<div class="server-fact server-fact--website"><span class="server-fact-label">Weboldal</span>'
+            f'<a class="server-fact-value server-fact-link" href="{html.escape(website, quote=True)}" target="_blank" rel="noopener noreferrer">Megnyitás ↗</a></div>'
+        )
+    return f'<div class="server-facts" aria-label="Minecraft szerver adatai">{"".join(fields)}</div>' if fields else ""
+
+
 def _server_card(partner: dict[str, Any], categories_by_key: dict[str, dict[str, Any]]) -> str:
     name = html.escape(str(partner.get("name") or "Ismeretlen közösség"))
-    cleaned_description = clean_partner_summary(str(partner.get("description") or ""))
-    description = html.escape(cleaned_description or "A hirdetésből nem áll rendelkezésre ellenőrizhető leírás.")
+    raw_description = str(partner.get("description") or "")
+    cleaned_description = "" if is_metadata_dump(raw_description) else clean_human_description(
+        clean_partner_summary(raw_description)
+    )
+    description_block = f'<p class="server-description">{html.escape(cleaned_description)}</p>' if cleaned_description else ""
+    facts_block = _server_facts_markup(partner)
     icon_url = _safe_icon_url(partner)
     if icon_url:
         logo = f'<div class="server-logo"><img src="{html.escape(icon_url, quote=True)}" alt="{name} szerverikonja" loading="lazy" referrerpolicy="no-referrer"></div>'
@@ -168,7 +214,10 @@ def _server_card(partner: dict[str, Any], categories_by_key: dict[str, dict[str,
             category_tags.append(f'<span class="server-category-tag" style="--tag-color:{color}">{label}</span>')
     tags = "".join(f'<span class="server-keyword">{html.escape(str(tag))}</span>' for tag in (partner.get("tags") or [])[:4])
     tag_block = f'<div class="server-keywords">{tags}</div>' if tags else ""
-    category_block = f'<div class="server-categories">{"".join(category_tags)}</div>'
+    category_block = (
+        f'<div class="server-categories"><span class="server-categories-label">Játékmód</span>{"".join(category_tags)}</div>'
+        if category_tags else ""
+    )
     warning = '<div class="server-warning">A meghívó jelenleg nem érvényes.</div>' if partner.get("status") == "expired_link" else ""
     invite = _safe_invite_url(partner)
     if invite:
@@ -182,10 +231,10 @@ def _server_card(partner: dict[str, Any], categories_by_key: dict[str, dict[str,
     return (
         '<article class="server-card">'
         f'<div class="server-card-top">{logo}<div class="server-name-group"><h3 class="server-name">{name}</h3>'
-        '<span class="server-type">DISCORD MEGHÍVÓ</span></div><span class="server-mark" title="Partnerközösség" aria-label="Partnerközösség"></span></div>'
-        f'<p class="server-description">{description}</p>{category_block}{tag_block}{warning}'
-        f'<div class="server-card-footer"><div class="player-metrics"><span class="discord-members" title="A Discord által közölt, hozzávetőleges taglétszám.">Discord-tag <strong>{members}</strong></span>'
-        f'<span class="online-count" title="A Discord által közölt, hozzávetőleges online jelenléti adat."><i class="online-indicator"></i>{online} online</span></div>{join}</div></article>'
+        '<span class="server-type">KÖZÖSSÉGI ADATLAP</span></div><span class="server-mark" title="Partnerközösség" aria-label="Partnerközösség"></span></div>'
+        f'{description_block}{facts_block}{category_block}{tag_block}{warning}'
+        f'<div class="server-card-footer"><div class="player-metrics"><span class="discord-members" title="A Discord által közölt, hozzávetőleges taglétszám.">Discord-tagok <strong>{members}</strong></span>'
+        f'<span class="online-count" title="A Discord által közölt, hozzávetőleges online jelenléti adat."><i class="online-indicator"></i>{online} online a Discordon</span></div>{join}</div></article>'
     )
 
 
@@ -246,7 +295,10 @@ def _render_index(path: str) -> HTMLResponse:
     initial_partners = []
     for partner in partners:
         item = dict(partner)
-        item["description"] = clean_partner_summary(str(partner.get("description") or ""))
+        raw_description = str(partner.get("description") or "")
+        item["description"] = "" if is_metadata_dump(raw_description) else clean_human_description(
+            clean_partner_summary(raw_description)
+        )
         initial_partners.append(item)
     initial_payload = {
         "page": page_key,

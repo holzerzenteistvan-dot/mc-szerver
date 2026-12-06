@@ -762,3 +762,66 @@ body[data-page="all"] .servers-section .section-head h2 { max-width: 13ch; }
 @media (prefers-reduced-motion: reduce) {
   .server-card { transition: none !important; }
 }
+
+/* V22 — structured Minecraft server profile facts */
+.server-card .server-description {
+  min-height: 0;
+  margin: 14px 0 12px;
+  color: var(--paper-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.server-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 16px 0 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 6, 4, .16);
+}
+.server-fact {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(209, 166, 119, .09);
+}
+.server-fact:last-child { border-bottom: 0; }
+.server-fact-label {
+  flex: 0 0 42%;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: .035em;
+}
+.server-fact-value {
+  min-width: 0;
+  color: var(--paper);
+  font-family: var(--numeric);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.server-fact-value--online { color: #a7c58a; }
+.server-fact-value--offline { color: #d58a76; }
+.server-fact-value--maintenance { color: #d6aa72; }
+.server-fact-value--neutral { color: var(--paper-muted); }
+.server-fact-link { color: var(--copper); text-decoration: none; }
+.server-fact-link:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
+.server-card .server-card-footer { margin-top: 14px; }
+.server-card .player-metrics { gap: 7px 12px; }
+.server-card .discord-members,
+.server-card .online-count { font-size: 10px; }
+@media (max-width: 560px) {
+  .server-fact { gap: 10px; padding: 8px 0; }
+  .server-fact-label { flex-basis: 40%; font-size: 10px; }
+  .server-fact-value { font-size: 11px; }
+}
+
+.server-categories { align-items: center; gap: 7px; margin-top: 10px; }
+.server-categories-label { margin-right: 3px; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }

@@ -15,7 +15,7 @@ def test_site_api_has_current_build_and_no_cache() -> None:
         ) as client:
             response = await client.get("/api/site")
         assert response.status_code == 200
-        assert response.json()["build"] == "2026.12.05-v21-quality-and-resilience"
+        assert response.json()["build"] == "2026.12.06-v22-structured-server-profiles"
         assert response.headers["cache-control"].startswith("no-store")
         assert response.headers["x-content-type-options"] == "nosniff"
         assert response.headers["x-frame-options"] == "DENY"
@@ -30,7 +30,7 @@ def test_versioned_frontend_assets_are_compressed_and_cacheable() -> None:
             base_url="http://testserver",
         ) as client:
             response = await client.get(
-                "/static/atlas.css?v=20261205-v21-quality-and-resilience",
+                "/static/atlas.css?v=20261206-v22-structured-server-profiles",
                 headers={"Accept-Encoding": "gzip"},
             )
         assert response.status_code == 200

@@ -94,7 +94,10 @@ class RenderBridge:
 
         if name == "partner_update":
             values = payload.get("values") if isinstance(payload.get("values"), dict) else {}
-            allowed = {"name", "description", "tags", "category", "categories", "status"}
+            allowed = {
+                "name", "description", "tags", "category", "categories", "status",
+                "minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url",
+            }
             values = {key: value for key, value in values.items() if key in allowed}
             local_id = await asyncio.to_thread(
                 db.find_local_bridge_partner_id,

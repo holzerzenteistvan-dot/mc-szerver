@@ -425,6 +425,9 @@ A Render oldalon a bot állapota az utolsó sikeres heartbeat alapján jelenik m
 - Az admin API-kérések 15 másodperces időkorlátot használnak. A státuszlekérdezés rejtett böngészőfülön szünetel, és 10 másodpercenként frissül, ha a felület látható.
 - A nyilvános partnerlista automatikus frissítése nem dob ismétlődő toast üzeneteket; csak a felhasználó által indított frissítés jelez vissza.
 - Az AI-összefoglaló legfeljebb 140 karakteres, és nem találhat ki játékosszámot, Minecraft-verziót, pluginokat, uptime-ot, rangrendszert, gazdaságot, crossplayt vagy más, a hirdetésben nem szereplő funkciót.
+- A hirdetésből kiolvasott Minecraft-játékosszám, szerverállapot, Minecraft-verzió, IP/cím, platform és weboldal külön adatmezőként jelenik meg a partnerkártyán; az adatcímkék nem kerülhetnek a leírás mezőbe.
+- A kategorizálás az explicit `JÁTÉKMÓD` mezőből és a figyelt Discord-csatorna kategóriájából indul, az AI kategóriája csak kiegészítő javaslat.
+- Új adatkinyerési prompt telepítésekor a bot a korábbi forrásüzeneteket egyszer újrafeldolgozásra sorolja, hogy a régi adatlapok is megkapják a strukturált mezőket.
 - A Discord taglétszám és online jelenlét csak Discord-adatként jeleníthető meg, nem Minecraft-játékosszámként.
 
 Fejlesztői tesztfüggőségek telepítése és ellenőrzés a projekt gyökeréből:

@@ -10,6 +10,7 @@ from bot.ai_extract import GroqCoolingDown, PartnerExtractor
 from bot.invites import InviteResolver, extract_invite_links, invite_code_from_url
 from bot.text_clean import clean_discord_text, clean_partner_summary, fallback_partner_name, fallback_partner_summary
 from core import db
+from core.structured_data import clean_human_description, extract_server_fields, is_metadata_dump
 from core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -22,13 +23,13 @@ CHANNEL_CATEGORY_ALIASES = {
 }
 
 CONTENT_CATEGORY_PATTERNS = {
-    "kitpvp": re.compile(r"(?<![a-z0-9])kit[\s_-]*pvp(?![a-z0-9])"),
-    "kingdoms": re.compile(r"(?<![a-z0-9])kingdoms?(?![a-z0-9])|(?<![a-z0-9])kiralysag(?![a-z0-9])|(?<![a-z0-9])faction(?![a-z0-9])"),
+    "kitpvp": re.compile(r"(?<![a-z0-9])(?:kit[\s_-]*pvp|op[\s_-]*kit[\s_-]*pvp|full[\s_-]*pvp)(?![a-z0-9])"),
+    "kingdoms": re.compile(r"(?<![a-z0-9])kingdoms?(?![a-z0-9])|(?<![a-z0-9])kiralysag(?![a-z0-9])|(?<![a-z0-9])factions?(?![a-z0-9])"),
     "smp": re.compile(r"(?<![a-z0-9])smp(?![a-z0-9])|(?<![a-z0-9])survival(?![a-z0-9])|(?<![a-z0-9])tulelo(?![a-z0-9])|(?<![a-z0-9])vanilla(?![a-z0-9])"),
-    "minigames": re.compile(r"(?<![a-z0-9])minigames?(?![a-z0-9])|(?<![a-z0-9])bed[\s_-]?wars?(?![a-z0-9])|(?<![a-z0-9])sky[\s_-]?wars?(?![a-z0-9])|(?<![a-z0-9])parkour(?![a-z0-9])|(?<![a-z0-9])hide\s+and\s+seek(?![a-z0-9])"),
+    "minigames": re.compile(r"(?<![a-z0-9])minigames?(?![a-z0-9])|(?<![a-z0-9])bed[\s_-]?wars?(?![a-z0-9])|(?<![a-z0-9])sky[\s_-]?wars?(?![a-z0-9])|(?<![a-z0-9])parkour(?![a-z0-9])|(?<![a-z0-9])hide[\s_-]+and[\s_-]+seek(?![a-z0-9])|(?<![a-z0-9])murder[\s_-]?mystery(?![a-z0-9])|(?<![a-z0-9])build[\s_-]?battle(?![a-z0-9])|(?<![a-z0-9])dropper(?![a-z0-9])|(?<![a-z0-9])spleef(?![a-z0-9])|(?<![a-z0-9])tntrun(?![a-z0-9])"),
     "oneblock": re.compile(r"(?<![a-z0-9])one[\s_-]?block(?![a-z0-9])"),
     "skypvp": re.compile(r"(?<![a-z0-9])sky[\s_-]?pvp(?![a-z0-9])"),
-    "duels": re.compile(r"(?<![a-z0-9])duels?(?![a-z0-9])|(?<![a-z0-9])1v1(?![a-z0-9])|(?<![a-z0-9])parbaj(?![a-z0-9])"),
+    "duels": re.compile(r"(?<![a-z0-9])duels?(?![a-z0-9])|(?<![a-z0-9])1v1(?![a-z0-9])|(?<![a-z0-9])parbaj(?![a-z0-9])|(?<![a-z0-9])practice(?![a-z0-9])"),
 }
 
 
@@ -144,6 +145,10 @@ class PartnerProcessor:
                     channel_category_hint = None
 
                 general_partner_channel = "partner" in normalize_channel_name(channel_name)
+                source_fields = extract_server_fields(text_content)
+                source_categories = detect_content_categories(
+                    text_content + "\n" + str(source_fields.get("game_mode") or ""), allowed_keys
+                )
                 needs_ai_retry = False
                 ai_error_reason = ""
                 partner_posts: list[dict[str, Any]] = []
@@ -167,13 +172,15 @@ class PartnerProcessor:
                         )
 
                 if not partner_posts:
-                    fallback_categories = detect_content_categories(text_content, allowed_keys)
+                    fallback_categories = list(source_categories)
                     if channel_category_hint:
                         fallback_categories.insert(0, channel_category_hint)
                     if not fallback_categories:
                         fallback_categories = ["other"]
                     fallback_categories = list(dict.fromkeys(fallback_categories))
-                    fallback_description = clean_fallback_description(text_content, fallback_categories[0])
+                    fallback_description = "" if is_metadata_dump(text_content) else clean_human_description(
+                        clean_fallback_description(text_content, fallback_categories[0])
+                    )
                     # If the AI fails or returns an empty list, retain every invite
                     # found in the watched partner channel instead of dropping servers.
                     if found_links and (channel_category_hint or general_partner_channel or needs_ai_retry or not partner_posts):
@@ -231,20 +238,30 @@ class PartnerProcessor:
                             )
 
                         fallback_name = fallback_partner_name(text_content) or str(invite_result.get("name") or f"Minecraft közösség ({code})")
-                        post_categories = list(partner.get("categories") or [partner.get("category", "other")])
-                        post_categories.extend(detect_content_categories(text_content, allowed_keys))
+                        # Trust the source channel and explicit JÁTÉKMÓD field first.
+                        # AI labels are useful enrichment, but must not override facts
+                        # directly stated in the actual Discord advertisement.
+                        post_categories: list[str] = []
                         if channel_category_hint:
-                            post_categories.insert(0, channel_category_hint)
+                            post_categories.append(channel_category_hint)
+                        post_categories.extend(source_categories)
+                        post_categories.extend(partner.get("categories") or [partner.get("category", "other")])
                         post_categories = [key for key in dict.fromkeys(post_categories) if key in allowed_keys]
                         if not post_categories:
                             post_categories = ["other"]
 
                         resolved_guild_id = str(invite_result.get("guild_id") or "")
                         identity = f"guild:{resolved_guild_id}" if resolved_guild_id else f"invite:{code}"
+                        ai_description = clean_human_description(
+                            clean_partner_summary(partner.get("description") or "")
+                        )
+                        fallback_description = "" if is_metadata_dump(text_content) else clean_human_description(
+                            clean_fallback_description(text_content, post_categories[0])
+                        )
                         item = {
                             "name": invite_result.get("name") or partner.get("name") or fallback_name,
                             "source_name": partner.get("name") or fallback_name,
-                            "description": clean_partner_summary(partner.get("description") or "") or clean_fallback_description(text_content, post_categories[0]),
+                            "description": ai_description or fallback_description,
                             "category": post_categories[0],
                             "categories": post_categories,
                             "tags": partner.get("tags", [])[:5],
@@ -257,6 +274,17 @@ class PartnerProcessor:
                             "online_count": invite_result.get("online_count"),
                             "link_valid": invite_result.get("valid"),
                         }
+                        # A single listing can safely own the explicit structured facts in its post.
+                        # If one Discord message advertises several distinct servers, don't copy
+                        # the same IP/status/player count onto every server card.
+                        if len(partner_posts) == 1 or len(found_links) == 1:
+                            item.update({
+                                key: value for key, value in source_fields.items()
+                                if value and key in {
+                                    "server_address", "minecraft_version", "minecraft_players",
+                                    "server_status", "platform", "website_url",
+                                }
+                            })
                         previous = prepared_by_identity.get(identity)
                         if previous:
                             previous["categories"] = list(dict.fromkeys(previous["categories"] + item["categories"]))
@@ -264,6 +292,9 @@ class PartnerProcessor:
                             previous["tags"] = list(dict.fromkeys(previous["tags"] + item["tags"]))[:5]
                             if not previous["description"] and item["description"]:
                                 previous["description"] = item["description"]
+                            for field in ("server_address", "minecraft_version", "minecraft_players", "server_status", "platform", "website_url"):
+                                if not previous.get(field) and item.get(field):
+                                    previous[field] = item[field]
                             if item.get("link_valid") is True:
                                 previous.update({key: item[key] for key in ("invite_code", "invite_url", "discord_guild_id", "icon_url", "member_count", "online_count", "link_valid")})
                         else:
@@ -311,6 +342,14 @@ class PartnerProcessor:
                         "online_count": invite_result.get("online_count"),
                         "link_valid": invite_result.get("valid"),
                     }
+                    if len(found_links) == 1:
+                        item.update({
+                            key: value for key, value in source_fields.items()
+                            if value and key in {
+                                "server_address", "minecraft_version", "minecraft_players",
+                                "server_status", "platform", "website_url",
+                            }
+                        })
                     previous = prepared_by_identity.get(identity)
                     if previous:
                         previous["categories"] = list(dict.fromkeys(previous["categories"] + item["categories"]))

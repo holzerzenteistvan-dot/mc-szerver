@@ -17,6 +17,12 @@ class PartnerUpdate(BaseModel):
     category: str | None = Field(default=None, min_length=1, max_length=40)
     categories: list[str] | None = Field(default=None, min_length=1, max_length=32)
     tags: list[str] | None = Field(default=None, max_length=5)
+    minecraft_version: str | None = Field(default=None, max_length=80)
+    minecraft_players: str | None = Field(default=None, max_length=40)
+    server_status: str | None = Field(default=None, max_length=120)
+    server_address: str | None = Field(default=None, max_length=180)
+    platform: str | None = Field(default=None, max_length=40)
+    website_url: str | None = Field(default=None, max_length=300)
     status: Literal["active", "hidden", "deleted"] | None = None
 
     @field_validator("name")

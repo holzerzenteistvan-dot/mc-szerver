@@ -1,6 +1,6 @@
 (() => {
   window.__mcPartnerAppStarted = false;
-  const BUILD_VERSION = "20261205-v21-quality-and-resilience";
+  const BUILD_VERSION = "20261206-v22-structured-server-profiles";
   const CATEGORY_ROUTES = {
     kitpvp: "/kitpvp",
     kingdoms: "/kingdoms",
@@ -127,6 +127,43 @@
     } catch (_error) { return null; }
   }
 
+  function safeWebsiteUrl(value) {
+    try {
+      const url = new URL(String(value || ""));
+      return url.protocol === "https:" ? url.href : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function cleanCardDescription(value) {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    const metadataLabels = /támogatott\s+verzió|szerver\s+ip|ip[-\s]?címe|szerver\s+állapota?|játékosok?(?:\s+száma)?|játékmód|supported\s+version|server\s+status|players?\s+online/giu;
+    const matches = text.match(metadataLabels) || [];
+    if (matches.length >= 2 || (matches.length >= 1 && text.split(/\s+/).length <= 8)) return "";
+    if (text.length > 320 && matches.length) return "";
+    return text.slice(0, 320);
+  }
+
+  function addServerFact(container, label, value, kind = "") {
+    const clean = String(value || "").trim();
+    if (!clean) return;
+    const row = node("div", `server-fact${kind ? ` server-fact--${kind}` : ""}`);
+    row.append(node("span", "server-fact-label", label));
+    const valueClass = kind === "status" ? `server-fact-value server-fact-value--${statusClass(clean)}` : "server-fact-value";
+    row.append(node("strong", valueClass, clean));
+    container.append(row);
+  }
+
+  function statusClass(value) {
+    const normalized = String(value || "").toLocaleLowerCase("hu");
+    if (normalized.includes("karbantart") || normalized.includes("maintenance")) return "maintenance";
+    if (normalized.includes("offline") || normalized.includes("zárva") || normalized.includes("zarva")) return "offline";
+    if (normalized.includes("online") || normalized.includes("nyitva")) return "online";
+    return "neutral";
+  }
+
   function safeIconUrl(value) {
     if (typeof value !== "string") return null;
     try {
@@ -203,8 +240,11 @@
     const needle = state.query.trim().toLocaleLowerCase("hu");
     const selected = state.partners.filter((partner) => {
       if (!needle) return true;
-      return [partner.name, partner.description, ...(partner.tags || []), ...partnerCategories(partner).map((key) => categoryFor(key).name)]
-        .join(" ").toLocaleLowerCase("hu").includes(needle);
+      return [
+        partner.name, partner.description, partner.minecraft_version, partner.minecraft_players,
+        partner.server_status, partner.server_address, partner.platform,
+        ...(partner.tags || []), ...partnerCategories(partner).map((key) => categoryFor(key).name),
+      ].filter(Boolean).join(" ").toLocaleLowerCase("hu").includes(needle);
     });
     if (state.sort === "name") selected.sort((a, b) => a.name.localeCompare(b.name, "hu"));
     else if (state.sort === "members") selected.sort((a, b) => (b.member_count || 0) - (a.member_count || 0));
@@ -244,13 +284,34 @@
     top.append(partnerMark);
     card.append(top);
 
-    const description = String(partner.description || "").trim();
-    card.append(node("p", "server-description", description || "Ehhez a közösséghez jelenleg nincs ellenőrizhető leírás."));
+    const description = cleanCardDescription(partner.description);
+    if (description) card.append(node("p", "server-description", description));
+
+    const facts = node("div", "server-facts");
+    addServerFact(facts, "Minecraft-játékosok", partner.minecraft_players, "players");
+    addServerFact(facts, "Szerver állapota", partner.server_status, "status");
+    addServerFact(facts, "Minecraft-verzió", partner.minecraft_version, "version");
+    addServerFact(facts, "Platform", partner.platform, "platform");
+    addServerFact(facts, "Szervercím", partner.server_address, "address");
+    const website = safeWebsiteUrl(partner.website_url);
+    if (website) {
+      const row = node("div", "server-fact server-fact--website");
+      row.append(node("span", "server-fact-label", "Weboldal"));
+      const link = node("a", "server-fact-value server-fact-link", "Megnyitás ↗");
+      link.href = website;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.append(link);
+      facts.append(row);
+    }
+    if (facts.childElementCount) card.append(facts);
     card.setAttribute("data-reveal", "up");
     card.setAttribute("aria-label", `${partner.name || "Minecraft közösség"} partneradatlap`);
 
     const categories = node("div", "server-categories");
-    partnerCategories(partner).forEach((key) => {
+    const categoryKeys = partnerCategories(partner);
+    if (categoryKeys.length) categories.append(node("span", "server-categories-label", "Játékmód"));
+    categoryKeys.forEach((key) => {
       const category = categoryFor(key);
       categories.append(node("span", "server-category-tag", category.name));
     });
@@ -271,12 +332,12 @@
     const metrics = node("div", "player-metrics");
     const discordMembers = node("span", "discord-members");
     discordMembers.title = "A Discord által közölt, hozzávetőleges taglétszám.";
-    discordMembers.append(document.createTextNode("Discord-tag "));
+    discordMembers.append(document.createTextNode("Discord-tagok "));
     discordMembers.append(node("strong", "", formatNumber(partner.member_count)));
     const online = node("span", "online-count");
     online.title = "A Discord által közölt, hozzávetőleges online jelenléti adat.";
     online.append(node("i", "online-indicator"));
-    online.append(document.createTextNode(`${formatNumber(partner.online_count)} online`));
+    online.append(document.createTextNode(`${formatNumber(partner.online_count)} online a Discordon`));
     metrics.append(discordMembers, online);
     footer.append(metrics);
 
