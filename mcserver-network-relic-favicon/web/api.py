@@ -27,6 +27,7 @@ from web.auth import (
 )
 from bot.invites import invite_code_from_url
 from bot.text_clean import clean_partner_summary
+from core.structured_data import clean_human_description, is_metadata_dump
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -95,6 +96,14 @@ async def bridge_heartbeat(request: Request) -> dict[str, Any]:
             value = item.get(field)
             if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0 or value > 10_000_000):
                 raise HTTPException(status_code=400, detail=f"Egy partner {field} mezője hibás.")
+        bounded_text_fields = {
+            "minecraft_version": 80, "minecraft_players": 40, "server_status": 120,
+            "server_address": 180, "platform": 40, "website_url": 300,
+        }
+        for field, max_length in bounded_text_fields.items():
+            value = item.get(field)
+            if value is not None and (not isinstance(value, str) or len(value) > max_length):
+                raise HTTPException(status_code=400, detail=f"Egy partner {field} mezője hibás.")
         confidence = item.get("confidence", 0)
         if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
             raise HTTPException(status_code=400, detail="Egy partner bizalmi értéke hibás.")
@@ -158,7 +167,15 @@ def _public_partner(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": row["id"],
         "name": row["name"],
-        "description": clean_partner_summary(row.get("description") or ""),
+        "description": "" if is_metadata_dump(row.get("description") or "") else clean_human_description(
+            clean_partner_summary(row.get("description") or "")
+        ),
+        "minecraft_version": row.get("minecraft_version"),
+        "minecraft_players": row.get("minecraft_players"),
+        "server_status": row.get("server_status"),
+        "server_address": row.get("server_address"),
+        "platform": row.get("platform"),
+        "website_url": row.get("website_url"),
         "category": row["category"],
         "categories": row.get("categories") or [row["category"]],
         "tags": row["tags"],
@@ -198,7 +215,7 @@ def get_site_config() -> dict[str, str]:
     return {
         "community_name": "MCSERVER NETWORK┃HU",
         "community_description": "Magyar Minecraft-szerverek, partnerkedés és közösségi lehetőségek egy helyen.",
-        "build": "2026.12.05-v21-quality-and-resilience",
+        "build": "2026.12.06-v22-structured-server-profiles",
     }
 
 

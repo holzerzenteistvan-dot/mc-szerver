@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import settings
+from core.structured_data import clean_human_description, extract_server_fields, is_metadata_dump
 
 
 def utc_now() -> str:
@@ -50,6 +51,12 @@ def initialize_database() -> None:
                 icon_url TEXT,
                 member_count INTEGER,
                 online_count INTEGER,
+                minecraft_version TEXT,
+                minecraft_players TEXT,
+                server_status TEXT,
+                server_address TEXT,
+                platform TEXT,
+                website_url TEXT,
                 source_message_id TEXT,
                 source_channel_id TEXT,
                 status TEXT NOT NULL DEFAULT 'active',
@@ -171,6 +178,7 @@ def initialize_database() -> None:
             """
         )
     _ensure_runtime_columns()
+    _migrate_partner_structured_fields()
     _seed_categories()
     _migrate_partner_categories()
     _merge_duplicate_partner_names_once()
@@ -182,7 +190,7 @@ def initialize_database() -> None:
 
 def _ensure_ai_summary_refresh_migration() -> None:
     """Queue existing partner-source messages once so Discord markup is replaced by AI summaries."""
-    version = "plain-hungarian-summary-v1"
+    version = "structured-server-facts-v3"
     with _connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
@@ -219,6 +227,55 @@ def _ensure_runtime_columns() -> None:
         sync_columns = {row[1] for row in connection.execute("PRAGMA table_info(sync_state)")}
         if "deferred" not in sync_columns:
             connection.execute("ALTER TABLE sync_state ADD COLUMN deferred INTEGER NOT NULL DEFAULT 0")
+        partner_columns = {row[1] for row in connection.execute("PRAGMA table_info(partners)")}
+        structured_columns = {
+            "minecraft_version": "TEXT",
+            "minecraft_players": "TEXT",
+            "server_status": "TEXT",
+            "server_address": "TEXT",
+            "platform": "TEXT",
+            "website_url": "TEXT",
+        }
+        for column, sql_type in structured_columns.items():
+            if column not in partner_columns:
+                connection.execute(f"ALTER TABLE partners ADD COLUMN {column} {sql_type}")
+
+
+def _migrate_partner_structured_fields() -> None:
+    """One-time recovery of structured facts from legacy raw Discord embed descriptions."""
+    version = "partner-structured-facts-v1"
+    with _connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        current = connection.execute("SELECT value FROM settings WHERE key = 'structured_facts_migration'").fetchone()
+        if current and current["value"] == version:
+            return
+        rows = connection.execute(
+            "SELECT id, description, minecraft_version, minecraft_players, server_status, server_address, platform, website_url FROM partners WHERE status != 'deleted'"
+        ).fetchall()
+        fields = ("minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url")
+        for row in rows:
+            description = str(row["description"] or "")
+            parsed = extract_server_fields(description)
+            updates: dict[str, Any] = {}
+            for field in fields:
+                if parsed.get(field) and not row[field]:
+                    updates[field] = parsed[field]
+            cleaned_description = clean_human_description(description)
+            if is_metadata_dump(description) or (description and not cleaned_description):
+                updates["description"] = ""
+            elif cleaned_description != description:
+                updates["description"] = cleaned_description
+            if updates:
+                updates["updated_at"] = utc_now()
+                assignments = ", ".join(f"{key} = ?" for key in updates)
+                connection.execute(
+                    f"UPDATE partners SET {assignments} WHERE id = ?",
+                    (*updates.values(), int(row["id"])),
+                )
+        connection.execute(
+            "INSERT INTO settings(key, value) VALUES ('structured_facts_migration', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (version,),
+        )
 
 
 def _recover_interrupted_messages() -> None:
@@ -692,6 +749,12 @@ def replace_message_partners(
                 "icon_url": str(item.get("icon_url") or "") or None,
                 "member_count": item.get("member_count"),
                 "online_count": item.get("online_count"),
+                "minecraft_version": str(item.get("minecraft_version") or "")[:80] or None,
+                "minecraft_players": str(item.get("minecraft_players") or "")[:40] or None,
+                "server_status": str(item.get("server_status") or "")[:120] or None,
+                "server_address": str(item.get("server_address") or "")[:180] or None,
+                "platform": str(item.get("platform") or "")[:40] or None,
+                "website_url": str(item.get("website_url") or "")[:300] or None,
                 "confidence": float(item.get("confidence", 0.0)),
                 "link_status": "valid" if item.get("link_valid") is True else ("expired" if item.get("link_valid") is False else "unknown"),
             }
@@ -701,13 +764,16 @@ def replace_message_partners(
                     """INSERT INTO partners(
                         name, description, category, tags, invite_code, invite_url,
                         discord_guild_id, icon_url, member_count, online_count,
+                        minecraft_version, minecraft_players, server_status, server_address, platform, website_url,
                         source_message_id, source_channel_id, status, manual_override,
                         confidence, created_at, updated_at, manual_fields, link_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, '[]', ?)""",
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, '[]', ?)""",
                     (
                         incoming["name"], incoming["description"], incoming["category"], incoming["tags"],
                         incoming["invite_code"], incoming["invite_url"], incoming["discord_guild_id"],
                         incoming["icon_url"], incoming["member_count"], incoming["online_count"],
+                        incoming["minecraft_version"], incoming["minecraft_players"], incoming["server_status"],
+                        incoming["server_address"], incoming["platform"], incoming["website_url"],
                         message_key, channel_key,
                         "expired_link" if item.get("link_valid") is False else "active",
                         incoming["confidence"], timestamp, timestamp, incoming["link_status"],
@@ -730,13 +796,22 @@ def replace_message_partners(
                     "icon_url": incoming["icon_url"],
                     "member_count": incoming["member_count"],
                     "online_count": incoming["online_count"],
+                    "minecraft_version": incoming["minecraft_version"],
+                    "minecraft_players": incoming["minecraft_players"],
+                    "server_status": incoming["server_status"],
+                    "server_address": incoming["server_address"],
+                    "platform": incoming["platform"],
+                    "website_url": incoming["website_url"],
                     "confidence": incoming["confidence"],
                     "link_status": incoming["link_status"],
                 }
                 # Never replace good server metadata with empty/failed invite data.
                 # This is especially important when a second post contains an expired
                 # invite for a server whose first post had a valid invite.
-                for field in ("discord_guild_id", "icon_url", "member_count", "online_count"):
+                for field in (
+                    "discord_guild_id", "icon_url", "member_count", "online_count",
+                    "minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url",
+                ):
                     if incoming[field] in (None, "") and existing[field] not in (None, ""):
                         update_fields.pop(field, None)
                 incoming_link_valid = item.get("link_valid") is True
@@ -1093,8 +1168,15 @@ def list_partners(
         parameters.append(category)
     if query:
         needle = f"%{query.lower()}%"
-        conditions.append("(lower(name) LIKE ? OR lower(description) LIKE ? OR lower(tags) LIKE ?)")
-        parameters.extend([needle, needle, needle])
+        conditions.append(
+            "(lower(name) LIKE ? OR lower(description) LIKE ? OR lower(tags) LIKE ? "
+            "OR lower(COALESCE(minecraft_version, '')) LIKE ? "
+            "OR lower(COALESCE(minecraft_players, '')) LIKE ? "
+            "OR lower(COALESCE(server_status, '')) LIKE ? "
+            "OR lower(COALESCE(server_address, '')) LIKE ? "
+            "OR lower(COALESCE(platform, '')) LIKE ?)"
+        )
+        parameters.extend([needle] * 8)
     where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     order_sql = {
         "name": "name COLLATE NOCASE ASC",
@@ -1139,6 +1221,8 @@ def update_partner(partner_id: int, values: dict[str, Any]) -> dict[str, Any] | 
             normalized[key] = json.dumps(value, ensure_ascii=False)
         elif key in {"name", "description", "status"}:
             normalized[key] = value
+        elif key in {"minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url"}:
+            normalized[key] = str(value).strip()[:300] if value is not None else None
         else:
             continue
         manual_fields.add(key)
@@ -1590,6 +1674,7 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
         columns = (
             "name", "description", "category", "tags", "invite_code", "invite_url",
             "discord_guild_id", "icon_url", "member_count", "online_count",
+            "minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url",
             "source_message_id", "source_channel_id", "status", "manual_override",
             "confidence", "created_at", "updated_at", "manual_fields", "link_status",
         )
@@ -1640,6 +1725,12 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
                 "icon_url": str(item.get("icon_url") or "")[:500] or None,
                 "member_count": item.get("member_count"),
                 "online_count": item.get("online_count"),
+                "minecraft_version": str(item.get("minecraft_version") or "")[:80] or None,
+                "minecraft_players": str(item.get("minecraft_players") or "")[:40] or None,
+                "server_status": str(item.get("server_status") or "")[:120] or None,
+                "server_address": str(item.get("server_address") or "")[:180] or None,
+                "platform": str(item.get("platform") or "")[:40] or None,
+                "website_url": str(item.get("website_url") or "")[:300] or None,
                 "source_message_id": str(item.get("source_message_id") or "")[:80] or None,
                 "source_channel_id": str(item.get("source_channel_id") or "")[:80] or None,
                 "status": str(item.get("status") or "active") if str(item.get("status") or "active") in {"active", "hidden", "deleted", "expired_link"} else "active",
@@ -1675,6 +1766,13 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
                     if key in remote_manual_fields:
                         continue
                     values_to_update[key] = incoming[key]
+                # A partial snapshot must not erase verified details already stored on Render.
+                for field in (
+                    "description", "minecraft_version", "minecraft_players", "server_status",
+                    "server_address", "platform", "website_url",
+                ):
+                    if incoming.get(field) in (None, "") and existing[field] not in (None, ""):
+                        values_to_update.pop(field, None)
                 # A deleted Discord source is authoritative: a manual web visibility
                 # override cannot keep a card online after its last source post vanished.
                 if incoming["status"] == "deleted":
