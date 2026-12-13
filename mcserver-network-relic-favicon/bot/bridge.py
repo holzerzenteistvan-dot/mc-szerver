@@ -21,6 +21,7 @@ class RenderBridge:
         self.enabled = bool(settings.bot_bridge_url and settings.bot_bridge_token)
         self.instance_id = str(uuid.uuid4())
         self.client: httpx.AsyncClient | None = None
+        self._wake = asyncio.Event()
         if self.enabled:
             self.client = httpx.AsyncClient(
                 base_url=settings.bot_bridge_url,
@@ -28,6 +29,19 @@ class RenderBridge:
                 timeout=httpx.Timeout(20.0, connect=10.0),
                 follow_redirects=False,
             )
+
+    def request_push(self) -> None:
+        """Send the next snapshot now instead of waiting for the regular cycle."""
+        self._wake.set()
+
+    async def _wait_for_next_cycle(self, delay: float) -> None:
+        try:
+            await asyncio.wait_for(self._wake.wait(), timeout=delay)
+        except asyncio.TimeoutError:
+            return
+        self._wake.clear()
+        # Short gap so a burst of posts becomes one snapshot, not one per post.
+        await asyncio.sleep(2)
 
     async def close(self) -> None:
         if self.client is not None:
@@ -67,7 +81,7 @@ class RenderBridge:
         response.raise_for_status()
         result = response.json()
         received = result.get("received") or {}
-        logger.info(
+        logger.debug(
             "A Render-híd szinkronizálta a bot állapotát és partneradatait.",
             extra={
                 "event": "render_bridge_heartbeat",
@@ -245,4 +259,4 @@ class RenderBridge:
                     "Váratlan hiba történt a Render-híd ciklusában; fokozatos várakozás után próbálkozunk újra.",
                     extra={"event": "render_bridge_unexpected_error", "retry_in_seconds": delay, "failure_count": failure_count},
                 )
-            await asyncio.sleep(delay)
+            await self._wait_for_next_cycle(delay)

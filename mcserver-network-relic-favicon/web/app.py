@@ -19,6 +19,7 @@ from core.config import PROJECT_ROOT, settings
 from core.db import initialize_database
 from core.logging_config import configure_logging
 from web.api import admin_router, bridge_router, router
+from web.auth import SESSION_COOKIE, verify_session_token
 from bot.text_clean import clean_partner_summary
 from core.structured_data import clean_human_description, is_metadata_dump
 from web.legal_pages import build_legal_page
@@ -26,7 +27,7 @@ from web.legal_pages import build_legal_page
 configure_logging()
 logger = logging.getLogger(__name__)
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
-BUILD_VERSION = "2026.12.06-v23-authoritative-categories"
+BUILD_VERSION = "2026.12.13-v24-server-side-admin-auth"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -450,8 +451,21 @@ def themed_page(request: Request) -> HTMLResponse:
 
 
 @app.get("/admin", include_in_schema=False)
-def admin_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "admin.html")
+def admin_page(request: Request) -> FileResponse:
+    """Only send the protected admin application after validating its session cookie."""
+    session_token = request.cookies.get(SESSION_COOKIE, "")
+    is_authenticated = bool(settings.admin_password) and verify_session_token(session_token)
+
+    if is_authenticated:
+        return FileResponse(
+            PROJECT_ROOT / "web" / "private" / "admin.html",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Vary": "Cookie"},
+        )
+
+    return FileResponse(
+        STATIC_DIR / "admin-login.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Vary": "Cookie"},
+    )
 
 
 @app.get("/eula", include_in_schema=False)

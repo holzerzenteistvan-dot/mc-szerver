@@ -48,6 +48,15 @@ async def category_autocomplete(
     ][:25]
 
 
+BRAND = discord.Color(0xC9804A)
+
+
+def _card(text: str) -> discord.Embed:
+    embed = discord.Embed(description=text, color=BRAND)
+    embed.set_footer(text="MCSERVER NETWORK┃HU")
+    return embed
+
+
 class PartnerGroup(app_commands.Group):
     def __init__(self, cog: "PartnerCog") -> None:
         self.cog = cog
@@ -57,7 +66,7 @@ class PartnerGroup(app_commands.Group):
         if _is_admin(interaction):
             return True
         await interaction.response.send_message(
-            "Ehhez a parancshoz nincs jogosultságod.", ephemeral=True
+            embed=_card("Ehhez a parancshoz nincs jogosultságod."), ephemeral=True
         )
         return False
 
@@ -68,9 +77,9 @@ class PartnerGroup(app_commands.Group):
         await asyncio.sleep(0)
         state = "elindult" if not task.done() else "sorba került"
         await interaction.followup.send(
-            f"A teljes előzmény újrafeldolgozása {state}.\n"
+            embed=_card(f"A teljes előzmény újrafeldolgozása {state}.\n"
             "A részletes állapotot az adminfelület Áttekintés oldalán követheted.\n"
-            "A Groq kvótakorlátja esetén a bot helyi kategorizálással folytatja, ezért a partnerhirdetések nem vesznek el.",
+            "A Groq kvótakorlátja esetén a bot helyi kategorizálással folytatja, ezért a partnerhirdetések nem vesznek el."),
             ephemeral=True,
         )
 
@@ -79,20 +88,20 @@ class PartnerGroup(app_commands.Group):
     @app_commands.autocomplete(partner=partner_autocomplete, uj_kategoria=category_autocomplete)
     async def kategoria(self, interaction: discord.Interaction, partner: str, uj_kategoria: str) -> None:
         if not partner.isdigit():
-            await interaction.response.send_message("Válassz egy érvényes partnert a listából.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("Válassz egy érvényes partnert a listából."), ephemeral=True)
             return
         partner_id = int(partner)
         categories = await asyncio.to_thread(db.get_categories)
         category_item = next((item for item in categories if item["key"] == uj_kategoria), None)
         if category_item is None:
-            await interaction.response.send_message("Ilyen kategória nem létezik.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("Ilyen kategória nem létezik."), ephemeral=True)
             return
         updated = await asyncio.to_thread(db.set_partner_category, partner_id, uj_kategoria)
         if not updated:
-            await interaction.response.send_message("A partner nem található.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A partner nem található."), ephemeral=True)
             return
         await interaction.response.send_message(
-            f"A **{updated['name']}** partner kategóriája módosult erre: **{category_item['name']}**.",
+            embed=_card(f"A **{updated['name']}** partner kategóriája módosult erre: **{category_item['name']}**."),
             ephemeral=True,
         )
 
@@ -101,32 +110,32 @@ class PartnerGroup(app_commands.Group):
     @app_commands.autocomplete(partner=partner_autocomplete)
     async def elrejtes(self, interaction: discord.Interaction, partner: str) -> None:
         if not partner.isdigit():
-            await interaction.response.send_message("Válassz egy érvényes partnert a listából.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("Válassz egy érvényes partnert a listából."), ephemeral=True)
             return
         updated = await asyncio.to_thread(db.set_partner_status, int(partner), False)
         if not updated:
-            await interaction.response.send_message("A partner nem található.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A partner nem található."), ephemeral=True)
             return
-        await interaction.response.send_message(f"A **{updated['name']}** partner elrejtve.", ephemeral=True)
+        await interaction.response.send_message(embed=_card(f"A **{updated['name']}** partner elrejtve."), ephemeral=True)
 
     @app_commands.command(name="megjelenites", description="Újra megjeleníti a korábban elrejtett partnert.")
     @app_commands.describe(partner="A megjelenítendő partner")
     @app_commands.autocomplete(partner=partner_autocomplete)
     async def megjelenites(self, interaction: discord.Interaction, partner: str) -> None:
         if not partner.isdigit():
-            await interaction.response.send_message("Válassz egy érvényes partnert a listából.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("Válassz egy érvényes partnert a listából."), ephemeral=True)
             return
         updated = await asyncio.to_thread(db.set_partner_status, int(partner), True)
         if not updated:
-            await interaction.response.send_message("A partner nem található.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A partner nem található."), ephemeral=True)
             return
-        await interaction.response.send_message(f"A **{updated['name']}** partner ismét megjelenik.", ephemeral=True)
+        await interaction.response.send_message(embed=_card(f"A **{updated['name']}** partner ismét megjelenik."), ephemeral=True)
 
     @app_commands.command(name="lista", description="Listázza az összes partnert kategóriák szerint.")
     async def lista(self, interaction: discord.Interaction) -> None:
         rows = await asyncio.to_thread(db.list_partners, True)
         categories = await asyncio.to_thread(db.get_categories)
-        embed = discord.Embed(title="Partnerlista", color=discord.Color.blurple())
+        embed = discord.Embed(title="Partnerlista", color=BRAND, timestamp=discord.utils.utcnow())
         for category in categories:
             members = [
                 row for row in rows
@@ -143,17 +152,19 @@ class PartnerGroup(app_commands.Group):
                 embed.add_field(name=f"{category['emoji']} {category['name']} ({len(members)})", value="\n".join(lines), inline=False)
         if not embed.fields:
             embed.description = "Még nincs partner a nyilvántartásban."
+        embed.set_footer(text="MCSERVER NETWORK┃HU")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="statisztika", description="Megmutatja a partnerek és a feldolgozási hibák statisztikáját.")
     async def statisztika(self, interaction: discord.Interaction) -> None:
         stats = await asyncio.to_thread(db.get_stats)
         lines = [f"{item['emoji']} **{item['name']}:** {item['count']}" for item in stats["categories"]]
-        embed = discord.Embed(title="Partnerstatisztika", color=discord.Color.blurple())
+        embed = discord.Embed(title="Partnerstatisztika", color=BRAND, timestamp=discord.utils.utcnow())
         embed.description = "\n".join(lines) or "Nincsenek kategóriák."
         embed.add_field(name="Megjelenő partnerek", value=str(stats["total"]))
         embed.add_field(name="Lejárt meghívók", value=str(stats["expired"]))
         embed.add_field(name="Feldolgozási hibák", value=str(stats["failed_messages"]))
+        embed.set_footer(text="MCSERVER NETWORK┃HU")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="kategoria_hozzaad", description="Új partnerkategóriát hoz létre.")
@@ -167,31 +178,31 @@ class PartnerGroup(app_commands.Group):
             await asyncio.to_thread(db.create_category, item.model_dump())
         except Exception as exc:
             logger.warning("Kategória létrehozása sikertelen: %s", type(exc).__name__)
-            await interaction.response.send_message("A kategória nem hozható létre. Ellenőrizd a kulcsot, a színt és azt, hogy létezik-e már.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A kategória nem hozható létre. Ellenőrizd a kulcsot, a színt és azt, hogy létezik-e már."), ephemeral=True)
             return
-        await interaction.response.send_message(f"A(z) **{item.name}** kategória létrejött.", ephemeral=True)
+        await interaction.response.send_message(embed=_card(f"A(z) **{item.name}** kategória létrejött."), ephemeral=True)
 
     @app_commands.command(name="kategoria_atnevez", description="Átnevezi egy meglévő kategória megjelenített nevét.")
     @app_commands.describe(kulcs="A kategória kulcsa", uj_nev="Az új magyar név")
     async def kategoria_atnevez(self, interaction: discord.Interaction, kulcs: str, uj_nev: str) -> None:
         cleaned_name = uj_nev.strip()[:60]
         if not cleaned_name:
-            await interaction.response.send_message("A kategória neve nem lehet üres.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A kategória neve nem lehet üres."), ephemeral=True)
             return
         ok = await asyncio.to_thread(db.update_category, kulcs, {"name": cleaned_name})
         if not ok:
-            await interaction.response.send_message("A kategória nem található.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A kategória nem található."), ephemeral=True)
             return
-        await interaction.response.send_message("A kategória neve frissült.", ephemeral=True)
+        await interaction.response.send_message(embed=_card("A kategória neve frissült."), ephemeral=True)
 
     @app_commands.command(name="kategoria_torles", description="Töröl egy üres kategóriát.")
     @app_commands.describe(kulcs="A törlendő kategória kulcsa")
     async def kategoria_torles(self, interaction: discord.Interaction, kulcs: str) -> None:
         ok = await asyncio.to_thread(db.delete_category, kulcs)
         if not ok:
-            await interaction.response.send_message("A kategória nem található, vagy még partnerek tartoznak hozzá.", ephemeral=True)
+            await interaction.response.send_message(embed=_card("A kategória nem található, vagy még partnerek tartoznak hozzá."), ephemeral=True)
             return
-        await interaction.response.send_message("A kategória törölve.", ephemeral=True)
+        await interaction.response.send_message(embed=_card("A kategória törölve."), ephemeral=True)
 
 
 class PartnerCog(commands.Cog):
@@ -243,17 +254,24 @@ class PartnerCog(commands.Cog):
                 self.backfill.run(force_reprocess=resume_force)
             )
 
+    def _push_to_web(self) -> None:
+        bridge = getattr(self.bot, "bridge", None)
+        if bridge is not None:
+            bridge.request_push()
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or message.channel.id not in settings.partner_channel_ids:
             return
-        await self.processor.process_message(message)
+        await self.processor.process_message(message, live=True)
+        self._push_to_web()
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
         if after.author.bot or after.channel.id not in settings.partner_channel_ids:
             return
-        await self.processor.process_message(after)
+        await self.processor.process_message(after, live=True)
+        self._push_to_web()
 
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
@@ -265,7 +283,8 @@ class PartnerCog(commands.Cog):
                 channel = await self.bot.fetch_channel(payload.channel_id)
             message = await channel.fetch_message(payload.message_id)
             if not message.author.bot:
-                await self.processor.process_message(message)
+                await self.processor.process_message(message, live=True)
+                self._push_to_web()
         except discord.NotFound:
             return
         except discord.Forbidden:
@@ -277,16 +296,19 @@ class PartnerCog(commands.Cog):
     async def on_message_delete(self, message: discord.Message) -> None:
         if message.channel.id in settings.partner_channel_ids:
             await self.processor.delete_message(message.id)
+            self._push_to_web()
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         if payload.channel_id in settings.partner_channel_ids:
             await self.processor.delete_message(payload.message_id)
+            self._push_to_web()
 
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent) -> None:
         if payload.channel_id in settings.partner_channel_ids:
             await self.processor.delete_messages(payload.message_ids)
+            self._push_to_web()
 
     @tasks.loop(hours=6)
     async def reconcile_deleted_ads(self) -> None:
@@ -328,6 +350,7 @@ class PartnerCog(commands.Cog):
             return
         result = await self.processor.retry_pending_ai(self.bot, limit=1)
         if result.get("retried"):
+            self._push_to_web()
             sync = await asyncio.to_thread(db.get_sync_status)
             await asyncio.to_thread(
                 db.update_sync_status,

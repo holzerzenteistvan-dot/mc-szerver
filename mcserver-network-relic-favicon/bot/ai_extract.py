@@ -16,6 +16,14 @@ from bot.text_clean import clean_discord_text, clean_partner_summary
 logger = logging.getLogger(__name__)
 
 
+class AIQueueBusy(RuntimeError):
+    """Raised for a live post when the Groq slot is not free right now.
+
+    The post is saved immediately with local categorization and queued for
+    AI refinement, instead of making the website wait for the Groq quota.
+    """
+
+
 class GroqCoolingDown(RuntimeError):
     """The free-tier API is rate-limited; callers should persist local results and retry later."""
 
@@ -137,7 +145,8 @@ class PartnerExtractor:
     def cooldown_seconds_remaining(self) -> int:
         return max(0, int(self._blocked_until - time.monotonic()))
 
-    async def _wait_for_slot(self, reserved_tokens: int) -> None:
+    async def _wait_for_slot(self, reserved_tokens: int, wait: bool = True) -> None:
+        logged_wait = False
         while True:
             async with self._request_lock:
                 now = time.monotonic()
@@ -154,10 +163,15 @@ class PartnerExtractor:
                     oldest_expiry = (self._requests[0][0] + 60 - now) if self._requests else 1.0
                     budget_delay = max(1.0, oldest_expiry) if used + reserved_tokens > self._tpm_budget else 0.0
                     delay = max(next_time_delay, budget_delay, 1.0)
-            logger.info(
-                "Groq kérés várakozik a biztonságos tokenkeretre.",
-                extra={"event": "groq_tpm_wait", "wait_seconds": int(delay), "reserved_tokens": reserved_tokens},
-            )
+            if not wait:
+                raise AIQueueBusy(f"Groq-sor foglalt, várható várakozás {int(delay)} mp.")
+            # One log line per wait, not one per polling tick.
+            if not logged_wait:
+                logger.info(
+                    "Groq kérés várakozik a biztonságos tokenkeretre.",
+                    extra={"event": "groq_tpm_wait", "wait_seconds": int(delay), "reserved_tokens": reserved_tokens},
+                )
+                logged_wait = True
             await asyncio.sleep(min(delay, 30.0))
 
     async def _apply_cooldown(self, seconds: float) -> None:
@@ -169,6 +183,7 @@ class PartnerExtractor:
         content: str,
         categories: list[dict[str, Any]],
         channel_category_hint: str | None = None,
+        wait: bool = True,
     ) -> list[dict[str, Any]]:
         allowed_categories = [item["key"] for item in categories]
         if "other" not in allowed_categories:
@@ -193,7 +208,7 @@ class PartnerExtractor:
             if attempt:
                 prompt += "\nAz előző válasz hibás volt. Csak az előírt JSON-sémát add vissza."
             try:
-                response = await self._create_message(system_prompt, prompt)
+                response = await self._create_message(system_prompt, prompt, wait=wait)
                 parsed = _parse_json_response(response)
                 results = self._validate_partners(parsed["partners"], set(allowed_categories))
                 return results
@@ -207,13 +222,13 @@ class PartnerExtractor:
 
         raise ValueError(f"A Groq-válasz nem volt feldolgozható: {last_error}")
 
-    async def _create_message(self, system_prompt: str, user_prompt: str) -> str:
+    async def _create_message(self, system_prompt: str, user_prompt: str, wait: bool = True) -> str:
         # Reserve input estimate plus the requested completion budget in a rolling 60-second window.
         estimated_tokens = max(700, (len(system_prompt) + len(user_prompt)) // 3 + self._max_completion_tokens)
         # A single reservation may never exceed the configured budget; otherwise
         # the rolling-window scheduler could wait forever for an impossible slot.
         reserved_tokens = min(self._tpm_budget, estimated_tokens)
-        await self._wait_for_slot(reserved_tokens)
+        await self._wait_for_slot(reserved_tokens, wait)
         for attempt in range(2):
             try:
                 response = await self.client.chat.completions.create(
