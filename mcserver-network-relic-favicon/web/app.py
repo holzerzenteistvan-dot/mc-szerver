@@ -276,7 +276,75 @@ def _render_partner_content(page_key: str, partners: list[dict[str, Any]], categ
     return '<div class="partner-grid">' + "".join(_server_card(partner, categories_by_key) for partner in partners) + "</div>"
 
 
-def _render_index(path: str) -> HTMLResponse:
+def _seo_title_and_description(page_key: str, category_name: str | None, partners: list[dict[str, Any]], site: dict[str, str]) -> tuple[str, str]:
+    brand = "MCSERVER NETWORK┃HU"
+    if page_key == "home":
+        return f"Bemutatkozás | {brand}", site["community_description"]
+    if page_key in {"all", ""}:
+        return f"Magyar Minecraft-szerverek | {brand}", site["community_description"]
+    if category_name:
+        count = len(partners)
+        description = (
+            f"{count} magyar {category_name} Minecraft-szerver egy helyen. Nézd meg a közösségek bemutatkozását és csatlakozz a Discord-szerverükhöz."
+            if count
+            else f"Magyar {category_name} Minecraft-szerverek egy helyen. Nézd meg a közösségek bemutatkozását és csatlakozz a Discord-szerverükhöz."
+        )
+        return f"{category_name} Minecraft-szerverek | {brand}", description
+    return f"{brand} | Magyar Minecraft-szerverek", site["community_description"]
+
+
+def _seo_json_ld(page_key: str, canonical_url: str, base_url: str, category_name: str | None, partners: list[dict[str, Any]], site: dict[str, str]) -> str:
+    graph: list[dict[str, Any]] = [
+        {
+            "@type": "WebSite",
+            "@id": base_url + "/#website",
+            "url": base_url + "/",
+            "name": site["community_name"],
+            "inLanguage": "hu",
+            "description": site["community_description"],
+        }
+    ]
+    if category_name or page_key in {"all", ""}:
+        items = [
+            {"@type": "ListItem", "position": index, "name": str(partner.get("name") or "")}
+            for index, partner in enumerate(partners[:50], start=1)
+            if partner.get("name")
+        ]
+        graph.append(
+            {
+                "@type": "CollectionPage",
+                "url": canonical_url,
+                "name": category_name or site["community_name"],
+                "inLanguage": "hu",
+                "isPartOf": {"@id": base_url + "/#website"},
+                "mainEntity": {"@type": "ItemList", "numberOfItems": len(partners), "itemListElement": items},
+            }
+        )
+    payload = {"@context": "https://schema.org", "@graph": graph}
+    return json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def _apply_seo(document: str, *, page_key: str, category_name: str | None, partners: list[dict[str, Any]], site: dict[str, str], canonical_url: str, base_url: str) -> str:
+    title, description = _seo_title_and_description(page_key, category_name, partners, site)
+    escaped_title = html.escape(title, quote=True)
+    escaped_description = html.escape(description, quote=True)
+    escaped_url = html.escape(canonical_url, quote=True)
+    document = re.sub(r"<title>.*?</title>", f"<title>{escaped_title}</title>", document, count=1, flags=re.S)
+    document = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{escaped_description}">', document, count=1)
+    document = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{escaped_title}">', document, count=1)
+    document = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{escaped_description}">', document, count=1)
+    head_extra = (
+        f'<link rel="canonical" href="{escaped_url}">'
+        f'<meta property="og:url" content="{escaped_url}">'
+        '<meta name="twitter:card" content="summary">'
+        f'<meta name="twitter:title" content="{escaped_title}">'
+        f'<meta name="twitter:description" content="{escaped_description}">'
+        f'<script type="application/ld+json">{_seo_json_ld(page_key, canonical_url, base_url, category_name, partners, site)}</script>'
+    )
+    return document.replace("</head>", head_extra + "</head>", 1)
+
+
+def _render_index(request: Request, path: str) -> HTMLResponse:
     page_key = _page_key(path)
     html_document = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     show_expired = db.get_setting("show_expired_links", "1") == "1"
@@ -315,6 +383,18 @@ def _render_index(path: str) -> HTMLResponse:
     rendered = _render_partner_content(page_key, partners, categories)
     replacement_count = html_document.count("<!--SERVER_RENDERED_PARTNERS-->")
     html_document = html_document.replace("<!--SERVER_RENDERED_PARTNERS-->", rendered, 1)
+    base_url = str(request.base_url).rstrip("/")
+    canonical_url = base_url + (request.url.path or "/")
+    category_name = next((item["name"] for item in categories if item["key"] == category), None)
+    html_document = _apply_seo(
+        html_document,
+        page_key=page_key,
+        category_name=category_name,
+        partners=partners,
+        site=site,
+        canonical_url=canonical_url,
+        base_url=base_url,
+    )
     html_document = html_document.replace(
         '<span id="result-count">Partnerek betöltése…</span>',
         f'<span id="result-count">{len(partners)} partner szerver</span>',
@@ -330,8 +410,8 @@ def _render_index(path: str) -> HTMLResponse:
 
 
 @app.get("/", include_in_schema=False)
-def homepage() -> HTMLResponse:
-    return _render_index("/")
+def homepage(request: Request) -> HTMLResponse:
+    return _render_index(request, "/")
 
 
 @app.get("/kitpvp", include_in_schema=False)
@@ -344,23 +424,29 @@ def homepage() -> HTMLResponse:
 @app.get("/egyeb", include_in_schema=False)
 def category_page(request: Request) -> HTMLResponse:
     """Render the selected game-mode category with its matching partner servers."""
-    return _render_index(request.url.path)
+    return _render_index(request, request.url.path)
 
 
 @app.get("/jatekmodok", include_in_schema=False)
 def modes_page() -> HTMLResponse:
-    """Render the game-mode directory, not a category result page."""
-    return HTMLResponse((STATIC_DIR / "jatekmodok.html").read_text(encoding="utf-8"))
+    document = (STATIC_DIR / "jatekmodok.html").read_text(encoding="utf-8")
+    counts = {item["key"]: int(item.get("count") or 0) for item in db.public_categories()}
+    document = re.sub(
+        r'(<span class="mode-row-count" data-count-for="([a-z0-9_-]+)">)…(</span>)',
+        lambda m: f"{m.group(1)}{counts.get(m.group(2), 0)} szerver{m.group(3)}",
+        document,
+    )
+    return HTMLResponse(document)
 
 
 @app.get("/bemutatkozas", include_in_schema=False)
-def about_page() -> HTMLResponse:
-    return _render_index("/bemutatkozas")
+def about_page(request: Request) -> HTMLResponse:
+    return _render_index(request, "/bemutatkozas")
 
 
 @app.get("/partnerek", include_in_schema=False)
 def themed_page(request: Request) -> HTMLResponse:
-    return _render_index(request.url.path)
+    return _render_index(request, request.url.path)
 
 
 @app.get("/admin", include_in_schema=False)

@@ -45,10 +45,12 @@ def configure_logging() -> None:
         log_dir / "partner-site.log",
         when="midnight",
         interval=1,
-        backupCount=14,
+        backupCount=7,
         encoding="utf-8",
         utc=True,
     )
     file_handler.setFormatter(formatter)
     root.addHandler(file_handler)
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     root._partner_logging_ready = True

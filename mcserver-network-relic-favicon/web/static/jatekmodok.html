@@ -17,13 +17,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261206-v23-authoritative-categories">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/atlas.css?v=20261206-v23-authoritative-categories">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"></noscript>
+  <link rel="stylesheet" href="/static/cave.css?v=3">
 
-  <script src="/static/vendor/gsap.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/vendor/ScrollTrigger.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/vendor/lenis.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/site.js?v=20261206-v23-authoritative-categories" defer></script>
+  <script src="/static/cave.js?v=3" defer></script>
 </head>
 <body class="site-body">
 
@@ -33,6 +30,12 @@
         <span class="brand-mark" aria-hidden="true">M</span>
         <span class="brand-name"><strong id="brand-title">MCSERVER NETWORK┃HU</strong><small>Magyar Minecraft-közösségek</small></span>
       </a>
+      <nav class="site-nav" aria-label="Főnavigáció">
+        <a href="/bemutatkozas" data-nav="home">Bemutatkozás</a>
+        <a href="/partnerek" data-nav="all">Partnerek</a>
+        <a href="/jatekmodok" data-nav="modes">Játékmódok</a>
+        <a class="site-nav-cta" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer">Discord</a>
+      </nav>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">
         <span class="menu-toggle-label"><span class="l-closed">Menü</span><span class="l-open">Bezár</span></span>
         <span class="menu-toggle-lines" aria-hidden="true"><i></i><i></i></span>
@@ -52,14 +55,6 @@
         <p>Magyar Minecraft-szerverek és közösségek egy helyen.</p>
         <p class="menu-legal"><a href="/eula">Felhasználási feltételek</a><a href="/adatkezeles">Adatkezelés</a><a href="/sutik">Sütik</a><a href="/impresszum">Impresszum</a></p>
       </div>
-    </div>
-  </div>
-
-  <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader-inner">
-      <svg class="loader-mark" viewBox="0 0 42 42"><circle class="lm-ring" cx="21" cy="21" r="18.5"/><path class="lm-glyph" d="M12 28V14l9 8 9-8v14M8 21h4m18 0h4"/></svg>
-      <div class="loader-meta"><span class="loader-name">MCSERVER NETWORK┃HU</span><span class="loader-count" id="loader-count">0</span></div>
-      <div class="loader-bar"><i id="loader-bar"></i></div>
     </div>
   </div>
   <div class="curtain" id="curtain" aria-hidden="true"></div>
@@ -160,6 +155,7 @@
         <a href="/impresszum">Impresszum</a>
       </nav>
     </div>
+    <p class="footer-disclaimer page-container">Nem hivatalos Minecraft-weboldal. Nem áll kapcsolatban a Mojang AB-vel vagy a Microsoft Corporationnel. A listázott szerverek saját üzemeltetőik tulajdonában vannak.</p>
     <div class="footer-bottom page-container"><span>© <span id="year-now"></span> MCSERVER NETWORK┃HU</span><a href="/admin" class="footer-admin">Admin</a></div>
   </footer>
 

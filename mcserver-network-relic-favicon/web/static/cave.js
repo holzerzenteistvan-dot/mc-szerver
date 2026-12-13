@@ -1,0 +1,17 @@
+(()=>{const t=document.getElementById("menu-toggle"),m=document.getElementById("menu");
+const set=o=>{m.classList.toggle("is-open",o);m.setAttribute("aria-hidden",!o);t.setAttribute("aria-expanded",o)};
+t.onclick=()=>set(t.getAttribute("aria-expanded")!=="true");
+addEventListener("keydown",e=>e.key==="Escape"&&set(false));
+const y=document.getElementById("year-now");if(y)y.textContent=new Date().getFullYear()})();
+(()=>{const root=document.documentElement;
+const bar=()=>document.getElementById("site-header").style.setProperty("--p",scrollY/Math.max(1,root.scrollHeight-innerHeight));
+addEventListener("scroll",bar,{passive:true});bar();
+const cards=".world-card,.mode-row,.server-card,.intro-item,.hero-steps li,.join-box";
+addEventListener("pointermove",e=>{const c=e.target.closest?.(cards);if(!c)return;const r=c.getBoundingClientRect();c.classList.add("lit");c.style.setProperty("--x",e.clientX-r.left+"px");c.style.setProperty("--y",e.clientY-r.top+"px")},{passive:true});
+if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+const io=new IntersectionObserver(list=>list.filter(e=>e.isIntersecting).forEach((e,i)=>{const el=e.target;el.style.setProperty("--d",Math.min(i,6)*80+"ms");el.classList.add("in");io.unobserve(el);el.addEventListener("animationend",ev=>{if(ev.target===el)el.classList.remove("rv","in")})}),{threshold:.1});
+const scan=()=>document.querySelectorAll(cards+",.statement,h2").forEach(el=>{if(el.dataset.rv)return;el.dataset.rv=1;el.classList.add("rv");io.observe(el)});
+scan();new MutationObserver(scan).observe(document.querySelector("main"),{childList:true,subtree:true});
+const n=document.getElementById("home-total-partners");if(!n)return;
+const count=()=>{const end=+n.textContent;if(!(end>0))return false;const t0=performance.now();const step=t=>{const k=Math.max(0,Math.min(1,(t-t0)/1200));n.textContent=Math.round(end*(1-(1-k)**3));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step);return true};
+if(!count()){const o=new MutationObserver(()=>{o.disconnect();if(!count())o.observe(n,{childList:true})});o.observe(n,{childList:true})}})();

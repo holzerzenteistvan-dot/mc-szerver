@@ -40,7 +40,7 @@ def _safe_float(value: str | None, default: float, minimum: float, maximum: floa
         parsed = float(value or default)
     except (TypeError, ValueError):
         parsed = default
-    if not (parsed == parsed):  # NaN guard
+    if not (parsed == parsed):
         parsed = default
     return max(minimum, min(parsed, maximum))
 
@@ -93,7 +93,6 @@ def load_settings() -> Settings:
         guild_id = None
 
     try:
-        # Renderen a PORT változó érkezik; helyben a WEB_PORT.
         web_port = int(os.getenv("PORT") or os.getenv("WEB_PORT", "8000"))
     except ValueError:
         web_port = 8000
