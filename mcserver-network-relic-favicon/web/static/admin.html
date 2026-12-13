@@ -12,10 +12,9 @@
   <meta name="description" content="Minecraft Partnerhálózat adminisztrációs konzol.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=20261206-v23-authoritative-categories">
-  <link rel="stylesheet" href="/static/legal.css?v=20261206-v23-authoritative-categories">
-  <script src="/static/admin.js?v=20261206-v23-authoritative-categories" defer></script>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"></noscript>
+  <script src="/static/admin.js?v=3" defer></script>
+  <link rel="stylesheet" href="/static/admin.css?v=2">
 </head>
 <body class="admin-body">
   <section id="login-screen" class="admin-login-screen">
@@ -24,7 +23,7 @@
       <div class="section-kicker">MCSERVER NETWORK┃HU / ADMINISZTRÁCIÓ</div>
       <h1>Üdvözöl az admin konzol.</h1>
       <p>Jelentkezz be a partnerhálózat kezelőfelületére. A hozzáférést az adminjelszó védi.</p>
-      <div class="admin-field"><label for="admin-password">ADMIN JELSZÓ</label><input id="admin-password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Add meg az adminjelszót"></div>
+      <div class="admin-field"><label for="admin-password">ADMIN JELSZÓ</label><div class="pw"><input id="admin-password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Add meg az adminjelszót"><button type="button" id="pw-toggle" aria-label="Jelszó megjelenítése" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <button class="admin-button" type="submit">Belépés a konzolba <span>→</span></button>
       <p id="login-message" class="admin-message" role="status"></p>
       <a class="admin-login-back" href="/">← Vissza a partneroldalra</a>

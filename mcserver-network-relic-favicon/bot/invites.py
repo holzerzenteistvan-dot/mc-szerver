@@ -8,13 +8,15 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse
 
-import httpx
+try:
+    import httpx
+except ImportError:
+    httpx = None
 
 from core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Accept full URLs and bare invite domains pasted in Discord messages.
 INVITE_PATTERN = re.compile(
     r"(?<![A-Za-z0-9._-])(?:https?://)?(?:www\.)?(?:discord\.gg/|discord(?:app)?\.com/invite/)([A-Za-z0-9-]+)",
     re.IGNORECASE,
@@ -147,8 +149,6 @@ class InviteResolver:
         if cached is not None:
             return cached
 
-        # A single lock intentionally serializes public invite lookups. A 429
-        # therefore pauses every following lookup instead of rate-limiting one code only.
         async with self.lock:
             cached = self._get_cached(code)
             if cached is not None:

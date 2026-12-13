@@ -92,7 +92,6 @@ def _clean_value(value: str) -> str:
 
 def _label_value(text: str, aliases: tuple[str, ...]) -> str | None:
     for alias in aliases:
-        # Discord embeds often use **LABEL** `value` on a single visual line.
         patterns = (
             rf"(?:\*\*)?{alias}(?:\*\*)?\s*(?:[:：]\s*)?`([^`\n]{{1,240}})`",
             rf"(?:\*\*)?{alias}(?:\*\*)?\s*[:：]\s*([^\n<>]{{1,240}})",
@@ -115,7 +114,6 @@ def _valid_address(value: str | None) -> str | None:
         return None
     matches = HOST_RE.findall(value)
     if matches:
-        # Keep at most two explicit alternatives; don't render arbitrary markdown or invite URLs.
         return " vagy ".join(dict.fromkeys(matches[:2]))[:160]
     return None
 
@@ -139,7 +137,6 @@ def _valid_player_count(value: str | None) -> str | None:
     match = PLAYER_COUNT_RE.search(value)
     if match:
         return re.sub(r"\s*[-–]\s*", "–", re.sub(r"\s*[/\\]\s*", " / ", match.group(0))).strip()
-    # A single value is accepted only because it appeared beside a player-count label.
     if re.fullmatch(r"\d{1,6}", value.strip()):
         return value.strip()
     return None
@@ -164,7 +161,6 @@ def _valid_status(value: str | None) -> str | None:
         base = "Fejlesztés alatt"
     else:
         return value[:100]
-    # Preserve useful opening/maintenance notes without copying the entire advertisement.
     detail = re.search(r"(?:nyit[aá]s|opening)\s*[:\-]?\s*(.{1,55})$", value, re.IGNORECASE)
     if detail:
         suffix = _clean_value(detail.group(1))
@@ -222,7 +218,6 @@ def clean_human_description(value: str | None) -> str:
     cleaned = _clean_value(value)
     if is_metadata_dump(cleaned):
         return ""
-    # Never present a long raw Discord embed dump as the marketing description.
     if len(cleaned) > 320 and len(METADATA_LABEL_RE.findall(cleaned)) >= 2:
         return ""
     return cleaned[:320]

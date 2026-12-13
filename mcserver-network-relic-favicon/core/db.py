@@ -23,6 +23,7 @@ def _connect() -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 30000")
+    connection.execute("PRAGMA journal_size_limit = 1048576")
     return connection
 
 
@@ -141,7 +142,6 @@ def initialize_database() -> None:
             );
             INSERT OR IGNORE INTO sync_state(id, status) VALUES (1, 'idle');
 
-            -- A gépen futó Discord-bot és a Renderen futó webalkalmazás közötti híd.
             CREATE TABLE IF NOT EXISTS bot_bridge_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 instance_id TEXT NOT NULL DEFAULT '',
@@ -282,7 +282,6 @@ def _recover_interrupted_messages() -> None:
     """Requeue old 429 failures and crashed processing rows instead of losing them."""
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
     with _connect() as connection:
-        # Rate-limit errors are temporary quota failures, not permanent content errors.
         rows = connection.execute(
             "SELECT message_id, result FROM processed_messages WHERE status = 'failed'"
         ).fetchall()
@@ -336,7 +335,6 @@ def _normalize_partner_name(value: str | None) -> str:
     raw = unicodedata.normalize("NFKD", str(value or "").casefold())
     plain = "".join(char for char in raw if not unicodedata.combining(char))
     normalized = re.sub(r"[^a-z0-9]+", "", plain)
-    # Generic labels are not reliable identities and must not merge unrelated servers.
     if normalized in {"minecraft", "minecraftserver", "discord", "szerver", "server", "community", "kozosseg"}:
         return ""
     return normalized if len(normalized) >= 4 else ""
@@ -413,8 +411,6 @@ def _merge_duplicate_partner_names_once() -> None:
                     (keep_id, duplicate_id),
                 )
 
-            # Prefer a valid invite and a known Discord guild ID, without deleting
-            # counts or artwork that were successfully resolved on an older post.
             best_valid = next((row for row in ordered if row["link_status"] == "valid"), None)
             best_guild = next((row for row in ordered if row["discord_guild_id"]), None)
             updates = {
@@ -495,7 +491,6 @@ def _seed_categories() -> None:
         connection.execute(
             "INSERT OR IGNORE INTO categories(key, name, emoji, color, sort_order) VALUES ('other', 'Egyéb', '🪽', '#8993a4', 999)"
         )
-        # Move partners from the previous starter categories into the new fallback category.
         for legacy_key in ("minecraft", "roleplay", "community", "development", "gaming"):
             connection.execute("UPDATE partners SET category = 'other' WHERE category = ?", (legacy_key,))
             connection.execute("DELETE FROM categories WHERE key = ?", (legacy_key,))
@@ -641,14 +636,10 @@ def replace_message_partners(
         ).fetchall()
         old_ids = {int(row["partner_id"]) for row in old_rows}
         connection.execute("DELETE FROM partner_sources WHERE message_id = ?", (message_key,))
-        # Replacing an edited message only removes category links originating from that message.
         connection.execute(
             "DELETE FROM partner_category_links WHERE source_message_id = ? AND source = 'ai'",
             (message_key,),
         )
-        # Do not delete the previous aliases while reprocessing an edited message.
-        # They are useful for reconnecting a changed/expired invite to the same server.
-        # Aliases are removed only when their source message is actually deleted.
 
         for item in items:
             guild_id = str(item.get("discord_guild_id") or "") or None
@@ -675,9 +666,6 @@ def replace_message_partners(
                 existing = connection.execute(
                     "SELECT * FROM partners WHERE invite_code = ? ORDER BY id LIMIT 1", (invite_code,)
                 ).fetchone()
-            # When Discord cannot resolve an expired invite, match against the
-            # canonical name and names extracted from earlier partner posts.
-            # Exact normalized aliases are safer than fuzzy matching unrelated servers.
             if existing is None:
                 alias_names = {
                     value for value in (
@@ -704,10 +692,6 @@ def replace_message_partners(
                     if existing is not None:
                         break
 
-                # Invite links can be changed or expire, and advertisements may use
-                # slightly different spacing/punctuation. Use conservative fuzzy name
-                # matching only when there is one clearly stronger candidate and no
-                # conflicting Discord guild ID. This is a fallback, never the primary key.
                 if existing is None and alias_names:
                     incoming_names = sorted(alias_names)
                     alias_rows = connection.execute(
@@ -805,9 +789,6 @@ def replace_message_partners(
                     "confidence": incoming["confidence"],
                     "link_status": incoming["link_status"],
                 }
-                # Never replace good server metadata with empty/failed invite data.
-                # This is especially important when a second post contains an expired
-                # invite for a server whose first post had a valid invite.
                 for field in (
                     "discord_guild_id", "icon_url", "member_count", "online_count",
                     "minecraft_version", "minecraft_players", "server_status", "server_address", "platform", "website_url",
@@ -823,11 +804,9 @@ def replace_message_partners(
                 if item.get("link_valid") is None:
                     update_fields.pop("link_status", None)
                 if incoming_link_valid and not existing_link_valid:
-                    # The newly valid invite is the better public join target.
                     update_fields["invite_code"] = incoming["invite_code"]
                     update_fields["invite_url"] = incoming["invite_url"]
                     update_fields["link_status"] = "valid"
-                # Manual category choices are protected from later AI reprocessing.
                 if "category" in manual_fields or "categories" in manual_fields:
                     update_fields.pop("category", None)
                 update_fields = {key: value for key, value in update_fields.items() if key not in manual_fields}
@@ -845,9 +824,6 @@ def replace_message_partners(
                     values,
                 )
 
-            # Source-derived categories are additive. Legacy categories remain until
-            # the entire historical backfill succeeds, so a partial sync cannot hide
-            # a category whose source message has not been reached yet.
             for category_key in item_categories:
                 connection.execute(
                     """INSERT OR IGNORE INTO partner_category_links(
@@ -876,9 +852,6 @@ def replace_message_partners(
 
         retained = set(partner_ids)
         for old_id in old_ids - retained:
-            # The edited message may have been only one of several posts for this
-            # partner. Point the canonical source fields at another still-live post;
-            # otherwise the next reconciliation could inspect the wrong channel.
             remaining = connection.execute(
                 """SELECT message_id, channel_id FROM partner_sources
                    WHERE partner_id = ? ORDER BY created_at DESC LIMIT 1""",
@@ -1004,8 +977,6 @@ def _remove_message_source_in_connection(
                     (remaining["message_id"], remaining["channel_id"], timestamp, partner_id),
                 )
         else:
-            # A source deletion is authoritative. A previous manual hide/delete must
-            # not keep a partner card alive after its last Discord advertisement vanished.
             row = connection.execute(
                 "SELECT manual_fields FROM partners WHERE id = ?", (partner_id,)
             ).fetchone()
@@ -1246,8 +1217,6 @@ def update_partner(partner_id: int, values: dict[str, Any]) -> dict[str, Any] | 
                 (*normalized.values(), partner_id),
             )
         if category_values is not None:
-            # Replace only the admin's manual category selection. Keep the categories
-            # independently collected from Discord source messages intact.
             connection.execute(
                 "DELETE FROM partner_category_links WHERE partner_id = ? AND source = 'manual'",
                 (partner_id,),
@@ -1548,9 +1517,6 @@ def get_bridge_status() -> dict[str, Any]:
         if heartbeat.tzinfo is None:
             heartbeat = heartbeat.replace(tzinfo=timezone.utc)
         age = (datetime.now(timezone.utc) - heartbeat.astimezone(timezone.utc)).total_seconds()
-        # Allow clock skew up to 30 seconds, but never treat a future timestamp
-        # as an indefinitely fresh heartbeat. The threshold follows the configured
-        # heartbeat interval to avoid false-offline status on slower connections.
         last_seen_seconds_ago = round(max(0.0, age), 1)
         online_threshold = max(75, int(settings.bot_bridge_interval) * 3 + 15)
         online = -30 <= age <= online_threshold
@@ -1766,19 +1732,15 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
                     if key in remote_manual_fields:
                         continue
                     values_to_update[key] = incoming[key]
-                # A partial snapshot must not erase verified details already stored on Render.
                 for field in (
                     "description", "minecraft_version", "minecraft_players", "server_status",
                     "server_address", "platform", "website_url",
                 ):
                     if incoming.get(field) in (None, "") and existing[field] not in (None, ""):
                         values_to_update.pop(field, None)
-                # A deleted Discord source is authoritative: a manual web visibility
-                # override cannot keep a card online after its last source post vanished.
                 if incoming["status"] == "deleted":
                     values_to_update["status"] = "deleted"
                     remote_manual_fields.discard("status")
-                # Manual fields originating from the bot are also respected after syncing.
                 remote_manual_fields.update(incoming_manual)
                 if incoming["status"] == "deleted":
                     remote_manual_fields.discard("status")
@@ -1796,7 +1758,6 @@ def apply_bridge_snapshot(categories: list[dict[str, Any]], partners: list[dict[
                    ON CONFLICT(source_partner_id) DO UPDATE SET target_partner_id=excluded.target_partner_id""",
                 (source_id, target_id),
             )
-            # Replace machine-generated links; keep any explicit web-admin choices.
             connection.execute(
                 "DELETE FROM partner_category_links WHERE partner_id = ? AND source != 'manual'",
                 (target_id,),

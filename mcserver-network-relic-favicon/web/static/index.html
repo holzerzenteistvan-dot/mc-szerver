@@ -17,8 +17,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261206-v23-authoritative-categories">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/atlas.css?v=20261206-v23-authoritative-categories">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"></noscript>
+  <link rel="stylesheet" href="/static/cave.css?v=3">
   <script>
     window.__mcPartnerAppStarted = false;
     window.__mcPartnerAppReady = false;
@@ -64,10 +64,7 @@
     });
   </script>
   <script src="/static/app.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/vendor/gsap.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/vendor/ScrollTrigger.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/vendor/lenis.min.js?v=20261206-v23-authoritative-categories" defer></script>
-  <script src="/static/site.js?v=20261206-v23-authoritative-categories" defer></script>
+  <script src="/static/cave.js?v=3" defer></script>
 </head>
 <body class="site-body">
 
@@ -77,6 +74,12 @@
         <span class="brand-mark" aria-hidden="true">M</span>
         <span class="brand-name"><strong id="brand-title">MCSERVER NETWORK┃HU</strong><small>Magyar Minecraft-közösségek</small></span>
       </a>
+      <nav class="site-nav" aria-label="Főnavigáció">
+        <a href="/bemutatkozas" data-nav="home">Bemutatkozás</a>
+        <a href="/partnerek" data-nav="all">Partnerek</a>
+        <a href="/jatekmodok" data-nav="modes">Játékmódok</a>
+        <a class="site-nav-cta" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer">Discord</a>
+      </nav>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">
         <span class="menu-toggle-label"><span class="l-closed">Menü</span><span class="l-open">Bezár</span></span>
         <span class="menu-toggle-lines" aria-hidden="true"><i></i><i></i></span>
@@ -98,14 +101,6 @@
       </div>
     </div>
   </div>
-
-  <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader-inner">
-      <svg class="loader-mark" viewBox="0 0 42 42"><circle class="lm-ring" cx="21" cy="21" r="18.5"/><path class="lm-glyph" d="M12 28V14l9 8 9-8v14M8 21h4m18 0h4"/></svg>
-      <div class="loader-meta"><span class="loader-name">MCSERVER NETWORK┃HU</span><span class="loader-count" id="loader-count">0</span></div>
-      <div class="loader-bar"><i id="loader-bar"></i></div>
-    </div>
-  </div>
   <div class="curtain" id="curtain" aria-hidden="true"></div>
 
   <main>
@@ -115,9 +110,9 @@
         <div class="voxel-embers" aria-hidden="true"></div>
         <div class="hero-inner page-container">
           <p class="hero-kicker"><span class="hero-status-dot" aria-hidden="true"></span> MAGYAR MINECRAFT-SZERVEREK / KÖZÖSSÉGEK</p>
-          <h1 id="home-title" class="hero-title"><span class="ln"><span>Találd meg</span></span><span class="ln"><span><em>a saját világod.</em></span></span></h1>
+          <h1 id="home-title" class="hero-title"><span class="ln"><span>Magyar Minecraft-szerverek</span></span><span class="ln"><span><em>egy helyen.</em></span></span></h1>
           <div class="hero-foot">
-            <p class="hero-lead">Fedezd fel a magyar Minecraft-közösségeket. Válassz játékmódot, ismerd meg a szervereket, és csatlakozz ahhoz a világhoz, ahol szívesen játszanál.</p>
+            <p class="hero-lead">Szűrj játékmód szerint, nézd meg a szerverek bemutatkozását, és csatlakozz a Discord-szerverükhöz.</p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="/partnerek"><span>Szerverek böngészése</span><i aria-hidden="true">↗</i></a>
               <a class="btn btn-ghost" href="/jatekmodok"><span>Játékmódok</span><i aria-hidden="true">↓</i></a>
@@ -127,16 +122,24 @@
             <div><strong id="home-total-partners">0</strong><span>partnerszerver</span></div>
             <div><strong id="home-total-categories">8</strong><span>játékmód</span></div>
           </div>
+          <aside class="hero-aside" aria-label="Hogyan működik">
+            <p class="hero-aside-title">Hogyan működik</p>
+            <ol class="hero-steps">
+              <li><span>01</span><div><strong>Discord-hirdetés</strong><p>A szerver a partnercsatornában hirdet.</p></div></li>
+              <li><span>02</span><div><strong>Automatikus lista</strong><p>A hirdetés feldolgozása után a szerver a megfelelő játékmódba kerül.</p></div></li>
+              <li><span>03</span><div><strong>Csatlakozás</strong><p>A meghívó a szerver Discord-szerverére visz.</p></div></li>
+            </ol>
+          </aside>
         </div>
       </section>
 
       <section class="statement page-container">
-        <p class="statement-text" data-words>A lista a szerverek saját Discord-hirdetéseiből készül. Ha új hirdetés érkezik, a szerver bekerül a listába, a leírása és a meghívója pedig egy helyen látszik.</p>
+        <p class="statement-text" data-words>A lista a szerverek Discord-hirdetéseiből készül. Új hirdetés után a szerver automatikusan megjelenik.</p>
       </section>
 
       <section class="intro page-container" id="atlas-intro">
         <div class="intro-grid">
-          <div class="intro-item" data-reveal><span class="intro-idx">01</span><h3>Játékmód szerint</h3><p>Minden szerver egy vagy több kategóriába tartozik, így gyorsan megtalálod a neked valót.</p></div>
+          <div class="intro-item" data-reveal><span class="intro-idx">01</span><h3>Játékmód szerint</h3><p>Minden szerver egy vagy több kategóriába tartozik.</p></div>
           <div class="intro-item" data-reveal><span class="intro-idx">02</span><h3>Saját bemutatkozás</h3><p>Az adatlapon a közösség által megadott leírás, címkék és a Discord-tagok száma látszik.</p></div>
           <div class="intro-item" data-reveal><span class="intro-idx">03</span><h3>Közvetlen csatlakozás</h3><p>A meghívó a Discord-szerverre visz. A regisztráció ott történik.</p></div>
         </div>
@@ -172,7 +175,7 @@
           <div>
             <p class="section-idx">04 / Kapcsolat</p>
             <h2 class="display-m">Szeretnéd feltüntetni a szervered?</h2>
-            <p>Mutasd be a közösségedet, és vedd fel velünk a kapcsolatot Discordon.</p>
+            <p>Ha van szervered, vedd fel velünk a kapcsolatot Discordon.</p>
           </div>
           <a class="btn btn-primary" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span>Kapcsolat a Discordon ↗</span></a>
         </div>
@@ -230,7 +233,7 @@
     </section>
 
     <section class="network-cta page-container" hidden>
-      <div><h2 class="display-m">Szeretnéd feltüntetni a szervered?</h2><p>Mutasd be a közösségedet, és vedd fel velünk a kapcsolatot Discordon.</p></div>
+      <div><h2 class="display-m">Szeretnéd feltüntetni a szervered?</h2><p>Ha van szervered, vedd fel velünk a kapcsolatot Discordon.</p></div>
       <a class="btn btn-primary" href="https://discord.gg/f5eT5TxYK3" target="_blank" rel="noopener noreferrer"><span>Kapcsolat ↗</span></a>
     </section>
   </main>
@@ -250,6 +253,7 @@
         <a href="/impresszum">Impresszum</a>
       </nav>
     </div>
+    <p class="footer-disclaimer page-container">Nem hivatalos Minecraft-weboldal. Nem áll kapcsolatban a Mojang AB-vel vagy a Microsoft Corporationnel. A listázott szerverek saját üzemeltetőik tulajdonában vannak.</p>
     <div class="footer-bottom page-container"><span>© <span id="year-now"></span> MCSERVER NETWORK┃HU</span><a href="/admin" class="footer-admin">Admin</a></div>
   </footer>
 

@@ -130,7 +130,7 @@ async def bridge_heartbeat(request: Request) -> dict[str, Any]:
         logger.exception("A helyi Discord-bot pillanatképének mentése sikertelen.", extra={"event": "bridge_snapshot_failed"})
         raise HTTPException(status_code=500, detail="A botadatok szinkronizálása nem sikerült.") from exc
 
-    logger.info(
+    logger.debug(
         "A helyi Discord-bot állapota és partneradatai szinkronizálva.",
         extra={"event": "bridge_heartbeat", "partners": counts["partners"], "categories": counts["categories"], "discord_connected": bool(bot_info.get("discord_connected"))},
     )
