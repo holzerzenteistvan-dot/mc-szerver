@@ -210,7 +210,7 @@ class PartnerProcessor:
                 parts.append(str(embed.author.name))
         return "\n".join(part for part in parts if part).strip()
 
-    async def process_message(self, message: Any, skip_processed: bool = False) -> dict[str, int | bool]:
+    async def process_message(self, message: Any, skip_processed: bool = False, live: bool = False) -> dict[str, int | bool]:
         message_key = str(message.id)
         async with self.inflight_lock:
             if message_key in self.deleted_message_ids:
@@ -221,7 +221,7 @@ class PartnerProcessor:
                 return {"skipped": True, "created": 0, "partners": 0}
             self.inflight_ids.add(message_key)
         try:
-            return await self._process_message(message)
+            return await self._process_message(message, live=live)
         finally:
             async with self.inflight_lock:
                 # A delete gateway event can arrive while Groq is processing this
@@ -234,7 +234,7 @@ class PartnerProcessor:
                     self.deleted_message_ids.discard(message_key)
                     self.inflight_ids.discard(message_key)
 
-    async def _process_message(self, message: Any) -> dict[str, int | bool]:
+    async def _process_message(self, message: Any, live: bool = False) -> dict[str, int | bool]:
         text_content = self.message_to_text(message)
         if not text_content:
             await asyncio.to_thread(
@@ -277,8 +277,11 @@ class PartnerProcessor:
                 use_ai = True
                 if use_ai:
                     try:
+                        # Live posts: if the Groq slot is busy, fall through to the local
+                        # categorization below (saved and visible now, AI retried later).
                         extracted = await self.extractor.extract(
                             text_content, categories, channel_category_hint=channel_category_hint,
+                            wait=not live,
                         )
                         partner_posts = [item for item in extracted if item["is_partner_post"]]
                     except Exception as ai_error:

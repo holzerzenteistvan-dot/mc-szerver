@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b08">
+  <meta name="mcserver-build" content="20261213-v24-server-side-admin-auth">
+  <link rel="icon" href="/favicon.ico?v=20261213-v24-server-side-admin-auth" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon-32.png?v=20261213-v24-server-side-admin-auth">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/assets/apple-touch-icon.png?v=20261213-v24-server-side-admin-auth">
+  <title>Admin konzol – MCSERVER NETWORK┃HU</title>
+  <meta name="description" content="Minecraft Partnerhálózat adminisztrációs konzol.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap"></noscript>
+  <script src="/static/admin-login.js?v=1" defer></script>
+  <link rel="stylesheet" href="/static/admin.css?v=2">
+</head>
+<body class="admin-body">
+  <section id="login-screen" class="admin-login-screen">
+    <form id="login-form" class="admin-login-card">
+      <div class="admin-login-logo" aria-hidden="true">M</div>
+      <div class="section-kicker">MCSERVER NETWORK┃HU / ADMINISZTRÁCIÓ</div>
+      <h1>Üdvözöl az admin konzol.</h1>
+      <p>Jelentkezz be a partnerhálózat kezelőfelületére. A hozzáférést az adminjelszó védi.</p>
+      <div class="admin-field"><label for="admin-password">ADMIN JELSZÓ</label><div class="pw"><input id="admin-password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Add meg az adminjelszót"><button type="button" id="pw-toggle" aria-label="Jelszó megjelenítése" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <button class="admin-button" type="submit">Belépés a konzolba <span>→</span></button>
+      <p id="login-message" class="admin-message" role="status"></p>
+      <a class="admin-login-back" href="/">← Vissza a partneroldalra</a>
+    </form>
+  </section>
+</body>
+</html>
